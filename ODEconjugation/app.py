@@ -8,6 +8,7 @@ import numpy as np
 import numpy.random as rd
 from string import ascii_uppercase
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 import plotly.express as px
 from shiny import reactive
 from shiny.express import input, render, ui
@@ -92,29 +93,29 @@ with ui.navset_card_pill(id="main_tabs"):
     with ui.nav_panel("Introduction"):
         ui.markdown("""
             # **Overview**
-            The experiment we are working on is to determining the effect of various drugs on the gut microbiome, which then may enable or prevent the spread of antibiotic resistance genes \\(ARGs). The current theory is that if drugs such as antibiotics successfully peturb the microbiome, if the donor and recipient are resistant, they can overgrow, increasing the odds they would come in contact with each other, allowing conjugation to occur. We also want to understand the influence of spatial structure within the gut - where different species are localised in the gut microbiome - on this phenomenon. While we are currently conducting *in vitro* and *in vivo* mouse experiments, we would also like to develop a model which explores the dynamics of this.
+            The experiment we are working on is to determine the effect of various drugs on the gut microbiome, which then may enable or prevent the spread of antibiotic resistance genes \\(ARGs). The current theory is that if drugs such as antibiotics successfully peturb the microbiome, if the donor and recipient are resistant, they can overgrow, increasing the odds they would come in contact with each other, allowing conjugation to occur. We also want to understand the influence of spatial structure within the gut - where different species are localised in the gut microbiome - on this phenomenon. While we are currently conducting *in vitro* and *in vivo* experiments, we would also like to develop a model which explores the dynamics of this.
             <br><br>
             There are multiple different modelling approaches for studying the microbiome ([Kumar, 2019](https://www.nature.com/articles/s41564-019-0491-9#Sec11)). The two most relevant methods are ordinary differential equation (ODE)-based modelling, and agent-based modelling (ABM). Here we will focus on ODE-based modelling. ODE-based modelling has been used to model monocultures or simple co-culture systems (minimal species), using rate equations to measure the change in different variables in time - such as species growth or plasmid transfer. The rate equations can be used to create mass balances (a set of ODEs that can be solved using standard computational solvers). These ODEs allow the simulation of dynamic interactions between species, but they often have to be simplified to reduce the number of variables and parameters.
             <br><hr>
             ### [Generalised Lotka-Volterra, gLV (1987)](https://stefanoallesina.github.io/ICTS_2025/ch1.html)
-            LV models are widely used to describe the time evolution of ecosystems, often in a classical predator-prey LV model (where two competing populations directly affect each other's growth, either positively or negatively) ([Succurro, 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC5906705/#s2)). Model parameters, including intitial conditions, quantify direct interactions to determine the stability of the system and can be numerically solved. [Stein *et al.* (2013)](https://pmc.ncbi.nlm.nih.gov/articles/PMC3861043/#s4) implemented an expansion of the gLV model, which includes a term to model susceptibility, $\\epsilon_{i}$, to an external perturbation such as a drug $p(t)$.
+            LV models are widely used to describe the time evolution of ecosystems, often in a classical predator-prey LV model (where two competing populations directly affect each other's growth, either positively or negatively) ([Succurro, 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC5906705/#s2)). Model parameters, including initial conditions, quantify direct interactions to determine the stability of the system and can be numerically solved. [Gavina *et al.* (2019)](https://www.nature.com/articles/s41598-017-19044-9) incorporated the crowding effect $m$ into a LV model, to add an addition term to further reduce growth in populations with high density, which can better account for bacterial growth in a closed system. [Stein *et al.* (2013)](https://pmc.ncbi.nlm.nih.gov/articles/PMC3861043/#s4) implemented an expansion of the gLV model, which includes a term to model susceptibility, $\\epsilon$, to an external perturbation such as a drug $p(t)$.
             <br><br>
             To construct this programme, I used code from Laura de Nies (Stracy Lab), in combination with information from Coyte's papers:
             * [The ecology of the microbiome: Networks, competition, and stability (2015)](https://www.science.org/doi/full/10.1126/science.aad2602#abstract)
             * [Horizontal gene transfer and ecological interactions jointly control microbiome stability (2022)](https://journals.plos.org/plosbiology/article?id=10.1371/journal.pbio.3001847#sec008)
             <br><br>
-            The equation used here to model growth is: $$\\frac{dx_i(t)}{dt} = x_i(t) \\left(r_i \\sum_j \\alpha_{ij}x_j(t) + \\epsilon_i p(t) - m_i \\right) + \\gamma$$ where:<br><br>
-            * $\\frac{dx_i(t)}{dt}$ is the change in community density
-            * $x(t)$ is a vector containing the densities of all the populations $1,...,n$ at time $t$
-            * $r$ is a vector of the growth rates (or death rates when negative) measuring the growth/decline of population $i$ when growing alone at low density
-            * $\\alpha$ is an $n \\times n$ matrix of interaction coefficients, with self-inhibition (or growth) vector $s_i(x)$ as the diagonal matrix
-            * $\\epsilon$ is the susceptibility of a species to the perturbation (in this case the drug)
-            * $p$ is the overall strength of the perturbation introduced
+            The equation used here to model growth is: $$\\frac{dx_i(t)}{dt} = x_i(t) \\left(r_i \\sum_j \\alpha_{ij}x_j(t) - m_i + \\epsilon_i p(t) \\right) + \\gamma$$ where:<br><br>
+            * $\\frac{dx_i(t)}{dt}$ is the change in population density for species $i$ between time $t$ and $t+1$
+            * $x_i(t)$ is the population density of species $i$ at time $t$
+            * $r_i$ is a vector of the growth rates (or death rates when negative) measuring the growth/decline of population $i$ when growing alone at low density
+            * $\\mathbf{\\alpha}$ is an $n \\times n$ matrix of interaction coefficients, with self-inhibition (or growth) vector $\\mathbf{s}(x)$ as the diagonal matrix
             * $m_i$ is the crowding effect rate for species $i$
+            * $\\epsilon_i$ is the susceptibility of species $i$ to the perturbation (in this case the antibiotic)
+            * $p$ is the overall strength of the perturbation introduced
             * $\\gamma$ is the term considering plasmid transfer, and how that affects the population (ie. changing some cells from recipients to transconjugants)
             <br><hr>
             ### <u>This Programme</u>
-            The goal of this programme is to allow users to interactively explore the effect of adjusting different parameters in the Lotka-Volterra model on the number of transconjugants formed. Vist the `Explore Parameters` tab to identify the impact of each parameter on the model. Check out the `Run Model` tab to run a model complete with all your own parameters.<br><br>""")
+            The goal of this programme is to allow users to interactively explore the effect of adjusting different parameters in the Lotka-Volterra model on the number of transconjugants formed. Vist the `Explore Parameters` tab to discover what parameters make up the model and identify their impact on the number of transconjugants formed. Check out the `Run Model` tab to run a simulation with all your own parameters. You can also see simulations that mimic experimental conditions on the `Experimental Conditions` tab.<br><br>""")
 
 
     # PARAMETER PANELS
@@ -126,8 +127,8 @@ with ui.navset_card_pill(id="main_tabs"):
             with ui.nav_panel("Modifying Species"):
                 ui.markdown("""
                 ## **Determining Species Number**
-                The model is initialised for a run using `ode_lotka(n_species)`. The parameter `n_species` is used to determine the number of species in the community, excluding the donor, recipient and transconjugants. Therefore, a value of `n_species = 1` would have 4 species total. The number of species determines how many linked ODE equations need to be solved, with the number of entries in $x(t)$ and the size of the interaction matrix.<br><br>
-                In this model, the recipient species and the transconjugant species are treated as the same - namely, they have the same interactions with other species. As a default, the donor is also the same species as the recipient and transconjugant, with the same interactions as both. However, there is an option to set the donor and recipient to be different species with different interactions. Either way, the donor, recipient and transconjugants can have different suceptibilities to the drug to model the effects of receiving resistance genes.<br><br>
+                The model is initialised for a run using `ode_lotka(n_species)`. The parameter `n_species` is used to determine the number of species in the community, excluding the donor, recipient and transconjugants. Therefore, a value of `n_species = 1` would have 4 species total. The number of species determines how many linked ODE equations need to be solved, with the number of entries in $\\mathbf{x}(t)$ and the size of the interaction matrix.<br><br>
+                In this model, the recipient species and the transconjugant species are treated as the same - namely, they have the same interactions with other species. As a default, the donor is also the same species as the recipient and transconjugant, with the same interactions as both. However, there is an option to set the donor and recipient to be different species with different interactions. Either way, the donor, recipient and transconjugants can have different suceptibilities to the drug to model the effect of receiving resistance genes via conjugative plasmids.<br><br>
                 The starting species density `x0` is a parameter entered as an array with `3 + n_species` entries. Species (including donor and recipient when 'spiked in') are likely to not remain at the starting density, as the system will always try to tend to equilibrium based on the ODEs. This may not reflect real experimental behaviour, where species remain in stationary phase at the OD they are introduced. In this model, you can run an equilibrium step - to let the community find equilibrium without any drug perturbations or pathogens, or start the 'main simulation' right away without finding equilibrium.
                 <br><br>
                 #### The Crowding Effect
@@ -138,9 +139,9 @@ with ui.navset_card_pill(id="main_tabs"):
                 * $d$ is the density-dependent factor, given as $0.01$
                 * note that $0 < m_0 + d \\geq 1$
                 * $\\delta$ is the strentgh of the effect of the population density, given as $1$<br><br>
-                The crowding effect strongly inhibits the growth of species in the population if the population densities are too high, with a stronger and more consistent effect that simply using interaction strengths. The model allows you to turn this effect off, which you can do in the overall `Run Model` tab, but is generally kept on to more closely follow real-world effects.
+                The crowding effect inhibits the growth of species in the population if the population densities are very high, another factor providing inhibition to population growth in addition to negative interactions between species. This can more closely mimic community growth in a closed system, to further limit carrying capacity. The model allows you to turn this effect off, which you can do in the overall `Run Model` tab, but is generally kept on to more closely follow real-world effects.
                 <br><br>
-                Below, as the number of species in an unperturbed community increases, the number of transconjugants decreases as they other species supress the growth of the donor and recipient, as any conjugation that may occur.
+                Below, as the number of species in an unperturbed community increases, the number of transconjugants decreases as the other species suppress the growth of the donor and recipient, decreasing the chances that conjugation may occur. However, at high enough population densities, the impact of all the other commensal species on each other may be more significant than each on the donor and recipient individually, allowing them to grow better and more conjugation to occur.
                 <hr>""")
                 @render_plotly(width='100%')
                 def nspecies_trans():
@@ -151,7 +152,7 @@ with ui.navset_card_pill(id="main_tabs"):
                     fig = go.Figure()
                     fig.update_layout(plot_bgcolor='#eff5fa')
                     # Render plot
-                    fig.add_trace(go.Scatter(x=np.concat([x,x_rev]), y=np.concat([trans_nspecies.max(axis=1),trans_nspecies.min(axis=1)[::-1]]), fill='toself', line_color='LightSteelBlue', fillcolor='LightSteelBlue', showlegend=False, name='Number of Species'))
+                    fig.add_trace(go.Scatter(x=np.concat([x,x_rev]), y=np.concat([np.percentile(trans_nspecies, 95, axis=1),np.percentile(trans_nspecies, 5, axis=1)[::-1]]), fill='toself', line_color='LightSteelBlue', fillcolor='LightSteelBlue', showlegend=False, name='Number of Species'))
                     fig.add_trace(go.Scatter(x=x, y=trans_nspecies.mean(axis=1), line_color='SteelBlue', showlegend=False, name='Number of Species'))
                     fig.update_layout(font={'size': 14},
                                       height=445,
@@ -285,7 +286,7 @@ with ui.navset_card_pill(id="main_tabs"):
                     change_species_r.set( pd.DataFrame(change_species.r.reshape(1,len(change_species.r)), 
                                                        columns=['donor', 'recipient', 'transconjugants'] + [f'species_{ascii_uppercase[i]}' for i in range(input.params_n_species())]) )
                     change_species_r_init = change_species_r.get()
-                    change_species.solve_ode(t_start=0, t_end=150, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0, equilibrium=False, t_dr=50)  # solve ode
+                    change_species.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0, equilibrium=False, t_dr=50)  # solve ode
                     change_species_results.set(change_species.results)
                 # Generate new interaction matrix for model
                 @reactive.effect
@@ -302,19 +303,19 @@ with ui.navset_card_pill(id="main_tabs"):
                     change_species_alpha.set( pd.DataFrame(change_species.alpha, columns=['donor', 'recipient', 'transconjugants'] + [f'species_{ascii_uppercase[i]}' for i in range(input.params_n_species())]) )
                     change_species_r.set( pd.DataFrame(change_species.r.reshape(1,len(change_species.r)),
                                                        columns=['donor', 'recipient', 'transconjugants'] + [f'species_{ascii_uppercase[i]}' for i in range(input.params_n_species())]) )
-                    change_species.solve_ode(t_start=0, t_end=150, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0, equilibrium=False, t_dr=50)  # solve ode
+                    change_species.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0, equilibrium=False, t_dr=50)  # solve ode
                     change_species_results.set(change_species.results)
                 # Plot
                 @render_plotly(width='100%')
                 def plot_change_species():
-                    return plot_species_densities(change_species_results.get(), input.params_n_species())
+                    return plot_species_densities(change_species_results.get().t, change_species_results.get().y, input.params_n_species())
 
 
             # BUILDING THE INTERACTION MATRIX           
             with ui.nav_panel("Building the Interaction Matrix"):
                 ui.markdown("""
                 #### <b>Building the Interaction Matrix</b>
-                To build the interaction matrix alpha, $\\alpha_{ij}$, we used some parameters to then determine how the matrix was randomly populated. The matrix can be completely randomly populated based on the parameters using the `randomise_interaction_matrix(*parameters)` function.
+                To build the interaction matrix alpha, $\\alpha_{ij}$, we used parameters to determine how the matrix was randomly populated. The matrix can be completely randomly populated based on the parameters using the `randomise_interaction_matrix(*parameters)` function.
                 <br><br>
                 The matrix can also be entered manually using two different functions. `enter_custom_interaction_matrix(*parameters)` will make some corrections, such as ensuring the transconjugants have the same parameters as the recipients, ensuring the diagonal has the same self-inhibition rates as entered, and will calculate the growth rate and stability from the values entered. There is also `set_interaction_matrix(alpha, intrinsic_growth)` function which lets you set the interaction matrix and growth rate from entered values and automatically assumes the values are good. This web app will not interact with either of those functions, as that can lead to an unsolvable ODE equation. If you want to be able to play with these functions, please download the files from the GitHub and run in your desired Python environment.
                 <br><br>
@@ -328,7 +329,8 @@ with ui.navset_card_pill(id="main_tabs"):
                         ui.markdown("""
                         $C\\in[0,1]$ `connectivity`: the connectivity between different species in the community, the fraction of all `n_species` species that a single species interacts with 
                         - this is set to $0$ if there is no interaction for different species
-                        - if there is an interaction between them, the value of $\\alpha_{ij}$ is assigned to a proportion of entries equal to $C$
+                        - if there is an interaction between them, a proportion of entries equal to $C$ in $\\alpha_{ij}$ are given values not equal to $0$<br><br>
+                        Below, a lower connectivity means all species can grow to saturation. While that includes the donor and recipient, the high population densities of other species in the community prevents contact from occuring between the donor and recipient that is necessary for conjugation to occur. As the connectivity increases, they impact and inhibit each other's growth, and depending on the interaction matrix formed, it that may allow donor and recipient to establish more effectively and conjugation to occur.
                         """)
                         @render_plotly(width='100%')
                         def connectivity_trans():
@@ -339,7 +341,7 @@ with ui.navset_card_pill(id="main_tabs"):
                             fig = go.Figure()
                             fig.update_layout(plot_bgcolor='#eff5fa')
                             # Render plot
-                            fig.add_trace(go.Scatter(x=np.concat([x,x_rev]), y=np.concat([trans_connectivty.max(axis=1),trans_connectivty.min(axis=1)[::-1]]), fill='toself', line_color='LightSteelBlue', fillcolor='LightSteelBlue', showlegend=False, name='Connectivity'))
+                            fig.add_trace(go.Scatter(x=np.concat([x,x_rev]), y=np.concat([np.percentile(trans_connectivty,95,axis=1),np.percentile(trans_connectivty,5,axis=1)[::-1]]), fill='toself', line_color='LightSteelBlue', fillcolor='LightSteelBlue', showlegend=False, name='Connectivity'))
                             fig.add_trace(go.Scatter(x=x, y=trans_connectivty.mean(axis=1), line_color='SteelBlue', showlegend=False, name='Connectivity'))
                             fig.update_layout(font={'size': 14},
                                               height=445,
@@ -369,7 +371,7 @@ with ui.navset_card_pill(id="main_tabs"):
                                         ui.markdown("""
                                         ##### Parameters
                                         <u>Parameters for the interaction matrix</u>
-                                        - `sigma` (interspecies interaction strength standard deviation): 0.04
+                                        - `sigma` (interspecies interaction strength standard deviation): 0.15
                                         - `P_m` (proportion of species reactions that are positive): 0
                                         - `self_inhibition` (intra-specific interaction strength): 0.1
                                         - `intrinsic_growth` (instrinsic growth rate): 1""")
@@ -398,34 +400,34 @@ with ui.navset_card_pill(id="main_tabs"):
                         def _():
                             # Set up parameters
                             global change_conn, change_conn_alpha_init, change_conn_r_init
-                            params_x0 = [5e-5, 5e-5, 0] + [1] * 26
-                            params_susceptibility = np.zeros(29)
+                            params_x0 = [5e-5, 5e-5, 0] + [1] * 5
+                            params_susceptibility = np.zeros(8)
                             # Run model
-                            change_conn = ode_lotka(n_species=26)  # initialise model
-                            change_conn.randomise_interaction_matrix(connectivity=input.params_connectivity(), sigma=0.04, P_m=0, self_inhibition=0.1, intrinsic_growth=1)  # initialise interaction matrix
-                            change_conn_alpha.set( pd.DataFrame(change_conn.alpha, columns=['donor', 'recipient', 'transconjugants'] +  [f'species_{ascii_uppercase[i]}' for i in range(26)]) )
+                            change_conn = ode_lotka(n_species=5)  # initialise model
+                            change_conn.randomise_interaction_matrix(connectivity=input.params_connectivity(), sigma=0.15, P_m=0, self_inhibition=0.1, intrinsic_growth=1)  # initialise interaction matrix
+                            change_conn_alpha.set( pd.DataFrame(change_conn.alpha, columns=['donor', 'recipient', 'transconjugants'] +  [f'species_{ascii_uppercase[i]}' for i in range(5)]) )
                             change_conn_alpha_init = change_conn_alpha.get()
-                            change_conn_r.set( pd.DataFrame(change_conn.r.reshape(1,len(change_conn.r)), columns=['donor', 'recipient', 'transconjugants'] +  [f'species_{ascii_uppercase[i]}' for i in range(26)]) )
+                            change_conn_r.set( pd.DataFrame(change_conn.r.reshape(1,len(change_conn.r)), columns=['donor', 'recipient', 'transconjugants'] +  [f'species_{ascii_uppercase[i]}' for i in range(5)]) )
                             change_conn_r_init = change_conn_r.get()
-                            change_conn.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0)  # solve ode
+                            change_conn.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0)  # solve ode
                             change_conn_results.set(change_conn.results)
                         # Generate new interaction matrix for model
                         @reactive.effect
                         @reactive.event(input.connectivity_new_alpha)
                         def _():
                             # Determine strength of interactions - needs lower interactions with more species to solve matrix
-                            params_x0 = [5e-5, 5e-5, 0] + [1] * 26
-                            params_susceptibility = np.zeros(29)
+                            params_x0 = [5e-5, 5e-5, 0] + [1] * 5
+                            params_susceptibility = np.zeros(8)
                             # Run model
-                            change_conn.randomise_interaction_matrix(connectivity=input.params_connectivity(), sigma=0.04, P_m=0, self_inhibition=0.1, intrinsic_growth=1)  # initialise interaction matrix
-                            change_conn_alpha.set( pd.DataFrame(change_conn.alpha, columns=['donor', 'recipient', 'transconjugants'] +  [f'species_{ascii_uppercase[i]}' for i in range(26)]) )
-                            change_conn_r.set( pd.DataFrame(change_conn.r.reshape(1,len(change_conn.r)), columns=['donor', 'recipient', 'transconjugants'] +  [f'species_{ascii_uppercase[i]}' for i in range(26)]) )
-                            change_conn.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0)  # solve ode
+                            change_conn.randomise_interaction_matrix(connectivity=input.params_connectivity(), sigma=0.15, P_m=0, self_inhibition=0.1, intrinsic_growth=1)  # initialise interaction matrix
+                            change_conn_alpha.set( pd.DataFrame(change_conn.alpha, columns=['donor', 'recipient', 'transconjugants'] +  [f'species_{ascii_uppercase[i]}' for i in range(5)]) )
+                            change_conn_r.set( pd.DataFrame(change_conn.r.reshape(1,len(change_conn.r)), columns=['donor', 'recipient', 'transconjugants'] +  [f'species_{ascii_uppercase[i]}' for i in range(5)]) )
+                            change_conn.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0)  # solve ode
                             change_conn_results.set(change_conn.results)
                         # Plot
                         @render_plotly(width='100%')
                         def plot_change_conn():
-                            return plot_species_densities(change_conn_results.get(), 26)
+                            return plot_species_densities(change_conn_results.get().t, change_conn_results.get().y, 5)
 
                     # Self Inhibition and Interaction Strength
                     with ui.accordion_panel('Self Inhibition & Interaction Strength'):
@@ -433,15 +435,16 @@ with ui.navset_card_pill(id="main_tabs"):
                         $\\sigma$ `sigma`: the standard deviation of the normal distribution that the strength of the interactions between species is drawn from
                         - the actual value of $\\alpha_{ij}$ given a value between -1 and +1 <br>
 
-                        $s_i$ `self_inhibition`: a vector of the self inhibition rate, or effect of a species on itself (we assume each species competes to the same extent with members of their own species)
-                        - diagonal entries in the interaction matrix will be set to have the value $−s_i$ <br>
+                        $s_i$ `self_inhibition`: the self inhibition rate of species $i$, or effect of a species on itself (we assume each species competes to the same extent with members of their own species)
+                        - diagonal entries in the interaction matrix will be set to have the value $−\\mathbf{s}$ <br>
 
                         donors, recipients, and transconjugant parameters
                         - between the recipients and transconjugants (and typically the donor), the interaction strength will be set to be the same for all entries
-                        - additionally the interaction matrix entries between the recipient and transconjugant (and typically the donor) will be the same as the self-inhibition value""")
+                        - additionally the interaction matrix entries between the recipient and transconjugant (and typically the donor) will be the same as the self-inhibition value
+                        - you also have the choice to constrain the donor, recipient and transconjugant values to reduce variability - it will ensure that community has a roughly greater or equal impact on them than they have on the community""")
                         @render_plotly(width='100%')
                         def sigma_vs_strength():
-                            sigma = np.linspace(0, 1.005, int(1.005/0.015)+1)
+                            sigma = np.linspace(0, 1.5, int(1.5/0.01)+1)
                             sigma_rev = sigma[::-1]
                             alpha_mean_negative = np.load(f'{data_dir}/change_negative_sigma_alpha.npy')
                             alpha_mean_positive = np.load(f'{data_dir}/change_positive_sigma_alpha.npy')
@@ -505,7 +508,7 @@ with ui.navset_card_pill(id="main_tabs"):
                                         - `x0` (initial donor/recipient densities): $5\\times 10^{-5}$ (no transconjugants to start)
                                         - `x0` (initial community densities): 1
                                         - `conjugation_rate` (average plasmid conjugation rate): $5\\times 10^{-4}$""")
-                                ui.markdown("""This example simulation lets you play around with different strengths of interaction (drawn from a normal distribution with standard deviation $\\sigma$) between two community species and the donor/recipients, as well as the self-inhibition values, $s_i$, of all species. $s_i$ values on the diagonals of the matrix must be stronger negative interactions than those between other species for the ODE to be solvable. In this example, the community is allowed to find equilibrium before the donor and recipient are introduced (not plotted). Click the more info icon to see more information about the model, including the interaction matrix and growth rates generated for this run. The parameters used to run this interactive model are the same used to generate the graph above.""")
+                                ui.markdown("""This example simulation lets you play around with different strengths of interaction (drawn from a normal distribution with standard deviation $\\sigma$) between two community species and the donor/recipients, as well as the self-inhibition values, $\\mathbf{s}$, of all species. $s_i$ values on the diagonals of the matrix must be stronger negative interactions than those between other species for the ODE to be solvable. In this example, the community is allowed to find equilibrium before the donor and recipient are introduced (not plotted). Click the more info icon to see more information about the model, including the interaction matrix and growth rates generated for this run. The parameters used to run this interactive model are the same used to generate the graph above.""")
                         # Run model
                         @reactive.effect
                         def _():
@@ -520,7 +523,7 @@ with ui.navset_card_pill(id="main_tabs"):
                             change_sigma_si_alpha_init = change_sigma_si_alpha.get()
                             change_sigma_si_r.set( pd.DataFrame(change_sigma_si.r.reshape(1,len(change_sigma_si.r)), columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
                             change_sigma_si_r_init = change_sigma_si_r.get()
-                            change_sigma_si.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0)  # solve ode
+                            change_sigma_si.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0)  # solve ode
                             change_sigma_si_results.set(change_sigma_si.results)
                         # Generate new interaction matrix for model
                         @reactive.effect
@@ -533,12 +536,12 @@ with ui.navset_card_pill(id="main_tabs"):
                             change_sigma_si.randomise_interaction_matrix(connectivity=1, sigma=input.params_sigma(), P_m=0, self_inhibition=input.params_s_i(), intrinsic_growth=1)  # initialise interaction matrix
                             change_sigma_si_alpha.set( pd.DataFrame(change_sigma_si.alpha, columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
                             change_sigma_si_r.set( pd.DataFrame(change_sigma_si.r.reshape(1,len(change_sigma_si.r)), columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
-                            change_sigma_si.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0)  # solve ode
+                            change_sigma_si.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0)  # solve ode
                             change_sigma_si_results.set(change_sigma_si.results)
                         # Plot
                         @render_plotly(width='100%')
                         def plot_change_sigma_si():
-                            return plot_species_densities(change_sigma_si_results.get(), 1)
+                            return plot_species_densities(change_sigma_si_results.get().t, change_sigma_si_results.get().y, 1)
 
                     # Proportion of Positive Interactions
                     with ui.accordion_panel('Proportion of Positive Interactions'):
@@ -638,7 +641,7 @@ with ui.navset_card_pill(id="main_tabs"):
                             change_Pm_alpha_init = change_Pm_alpha.get()
                             change_Pm_r.set( pd.DataFrame(change_Pm.r.reshape(1,len(change_Pm.r)), columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
                             change_Pm_r_init = change_Pm_r.get()
-                            change_Pm.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0)  # solve ode
+                            change_Pm.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0)  # solve ode
                             change_Pm_results.set(change_Pm.results)
                         # Generate new interaction matrix for model
                         @reactive.effect
@@ -651,12 +654,12 @@ with ui.navset_card_pill(id="main_tabs"):
                             change_Pm.randomise_interaction_matrix(connectivity=1, sigma=0.6, P_m=input.params_Pm(), self_inhibition=0.1, intrinsic_growth=1)  # initialise interaction matrix
                             change_Pm_alpha.set( pd.DataFrame(change_Pm.alpha, columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
                             change_Pm_r.set( pd.DataFrame(change_Pm.r.reshape(1,len(change_Pm.r)), columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
-                            change_Pm.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0)  # solve ode
+                            change_Pm.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0)  # solve ode
                             change_Pm_results.set(change_Pm.results)
                         # Plot
                         @render_plotly(width='100%')
                         def plot_change_Pm():
-                            return plot_species_densities(change_Pm_results.get(), 1)
+                            return plot_species_densities(change_Pm_results.get().t, change_Pm_results.get().y, 1)
 
                     # Intrinsic growth rate
                     with ui.accordion_panel('Intrinsic Growth Rate'):
@@ -664,7 +667,7 @@ with ui.navset_card_pill(id="main_tabs"):
                         Once the interaction matrix and species self-interaction is defined, we can then identify the species growth rate, $r_i$:
                         - we assume the community has a linearly asymptotically stable equilibrium at $x_i \\approx \\text{intrinsic growth} \\in i$, where the default value `instrinsic_growth = 1` $\\pm$ some random noise
                         - intrinsic growth can also be an array provided with `3 + n_species`, so that each community species has their own growth rate
-                        - the array `steady_state` is the length of the `3 + n_species` is made, with each of the values being around `intrinsic_growth`, with some random noise around the value
+                        - the array `steady_state` is the length of the `3 + n_species`, with each of the values being around `intrinsic_growth`, with some random noise around the value
                         - note that even if different intrinsic growth rates are provided for donor/recipient/transconjugant species, as they have the same interaction matrix parameters, they will have the same calculated $r$ values
                         - $r$ is then found by a matrix multiplication of $\\alpha$ and `steady_state`
                         - this introduces a trade-off in growth strategies, with species investing either in their own intrinsic growth rate or growth via cooperation with others, reducing unrealistic explosive behavior in highly cooperative communities""")
@@ -737,7 +740,7 @@ with ui.navset_card_pill(id="main_tabs"):
                             change_growth_alpha_init = change_growth_alpha.get()
                             change_growth_r.set( pd.DataFrame(change_growth.r.reshape(1,len(change_growth.r)), columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
                             change_growth_r_init = change_growth_r.get()
-                            change_growth.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0)  # solve ode
+                            change_growth.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0)  # solve ode
                             change_growth_results.set(change_growth.results)
                         # Generate new interaction matrix for model
                         @reactive.effect
@@ -751,19 +754,19 @@ with ui.navset_card_pill(id="main_tabs"):
                             change_growth.randomise_interaction_matrix(connectivity=1, sigma=0.6, P_m=0, self_inhibition=0.1, intrinsic_growth=params_growth)  # initialise interaction matrix
                             change_growth_alpha.set( pd.DataFrame(change_growth.alpha, columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
                             change_growth_r.set( pd.DataFrame(change_growth.r.reshape(1,len(change_growth.r)), columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
-                            change_growth.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0)  # solve ode
+                            change_growth.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0)  # solve ode
                             change_growth_results.set(change_growth.results)
                         # Plot
                         @render_plotly(width='100%')
                         def plot_change_growth():
-                            return plot_species_densities(change_growth_results.get(), 1)
+                            return plot_species_densities(change_growth_results.get().t, change_growth_results.get().y, 1)
 
 
             # MODELLING CONJUGATION       
             with ui.nav_panel("Modelling Conjugation"):
                 ui.markdown("""
                 #### <b>Modelling Conjugation</b>
-                The donor and recipient are inoculated at `t_dr`, which can be any time later than `t = 0`. Both when running with an equilibrium step and when running without one and `t < t_dr`; the donor, recipient and transconjugant values are set to 0. During this time, the `plasmid_transfer` term $\\gamma=0$ also ensures that no conjugation occurs. Afterwards, when `t > t_dr`, the population density for the community calculated by the ODE solver is carried forward, but the donor and recipient values are taken from the `x0` value inputted by the user.""")
+                The donor and recipient are inoculated at `t_dr`, which can be any time later than `t = 0`. Both when running with an equilibrium step and when running without one and `t < t_dr`; the donor, recipient and transconjugant values are set to $0$. During this time, the `plasmid_transfer` term $\\gamma=0$ also ensures that no conjugation occurs. Afterwards, when `t > t_dr`, the population density for the community calculated by the ODE solver is carried forward, but the donor and recipient values are taken from the `x0` value inputted by the user.""")
                 with ui.layout_columns(col_widths=[5, 7]):
                     with ui.layout_columns(col_widths=[12, 12]):
                         with ui.card():
@@ -803,7 +806,7 @@ with ui.navset_card_pill(id="main_tabs"):
                                 - `x0` (initial donor/recipient densities): $5\\times 10^{-5}$ (no transconjugants to start)
                                 - `x0` (initial community densities): 1
                                 - `conjugation_rate` (average plasmid conjugation rate): $5\\times 10^{-4}$""")
-                        ui.markdown("""This example simulation lets you play around with different introduction and removal times of the drug into the community. This allows you to see perturbation as well as recovery if desired. If `t_drug = 0`, then the drug is entered in the community from the start, otherwise it is entered at the time provided, (or not at all if `t_drug = 100`).  If `t_drug_removal = 100`, then the drug is not removed from the community at all and remains for the whole simulation run. In this example, the community is allowed to find equilibrium before the donor and recipient are introduced (not plotted). Click the more info icon to see more information about the model, including the interaction matrix generated for this run.""")
+                        ui.markdown("""This example simulation lets you play around with different introduction times of the donor and recipient into the community. If `t_dr = 0`, then the donor and recipient are entered in the community from the start, otherwise it is entered at the time provided, (or not at all if `t_dr = 100`). Click the more info icon to see more information about the model, including the interaction matrix generated for this run.""")
                 # Run model
                 @reactive.effect
                 def _():
@@ -818,7 +821,7 @@ with ui.navset_card_pill(id="main_tabs"):
                     change_tdr_alpha_init = change_tdr_alpha.get()
                     change_tdr_r.set( pd.DataFrame(change_tdr.r.reshape(1,len(change_tdr.r)), columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
                     change_tdr_r_init = change_tdr_r.get()
-                    change_tdr.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0, t_dr=int(input.params_tdr()))  # solve ode
+                    change_tdr.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0, t_dr=int(input.params_tdr()))  # solve ode
                     change_tdr_results.set(change_tdr.results)
                 # Generate new interaction matrix for model
                 @reactive.effect
@@ -831,30 +834,30 @@ with ui.navset_card_pill(id="main_tabs"):
                     change_tdr.randomise_interaction_matrix(connectivity=1, sigma=0.6, P_m=0, self_inhibition=0.1, intrinsic_growth=1)  # initialise interaction matrix
                     change_tdr_alpha.set( pd.DataFrame(change_tdr.alpha, columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
                     change_tdr_r.set( pd.DataFrame(change_tdr.r.reshape(1,len(change_tdr.r)), columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
-                    change_tdr.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0, t_dr=int(input.params_tdr()))  # solve ode
+                    change_tdr.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0, t_dr=int(input.params_tdr()))  # solve ode
                     change_tdr_results.set(change_tdr.results)
                 # Plot
                 @render_plotly(width='100%')
                 def plot_change_tdr():
-                    return plot_species_densities(change_tdr_results.get(), 1)
+                    return plot_species_densities(change_tdr_results.get().t, change_tdr_results.get().y, 1)
 
                 ui.markdown("""
                 To model conjugation, the system of equations includes a $\\gamma$ term for only the recipient and transconjugant species. This float value `plasmid_transfer` is removed from the recipient population density, and is added to the transconjugant population density values. The final number in the transconjugant population is then used to measure the conjugation that has occurred. There are then two methods that can be used to determine plasmid transfer.<br><br>
                 #### Simple Conjugation
                 The `simple` method takes `conjugation_rate` $\\Gamma$ and determines the plasmid_transfer rate: 
                 $$\\gamma=x_\\text{recipients}[\\Gamma(x_\\text{donors}+x_\\text{transconjugants})]$$
-                This therefore takes into account the number of donor and transconjugants that can donate the plasmid, and the number of transconjugants that could recieve it - accounting for physical number and potential spatial limitations of coming into contact and donating the plasmid. <br><br>
+                This therefore takes into account the number of donor and transconjugants that can donate the plasmid, and the number of recipients that could recieve it - accounting for physical number of donors which may limit the probability of coming into contact and donating the plasmid.<br><br>
                 This graph compares the final transconjugant population density with varied conjugation rate.""")
                 @render_plotly(width='100%')
                 def simple_conj_trans():
-                    x = np.logspace(-6, -1, 501, base=10)*5
+                    x = np.logspace(-6, -1, 101, base=10)*5
                     x_rev = x[::-1]
                     trans_simple_conj = np.load(f'{data_dir}/change_conjugation_rate.npy')
                     # Render figure layouts
                     fig = go.Figure()
                     fig.update_layout(plot_bgcolor='#eff5fa')
                     # Render plot
-                    fig.add_trace(go.Scatter(x=np.concat([x,x_rev]), y=np.concat([trans_simple_conj.max(axis=1),trans_simple_conj.min(axis=1)[::-1]]), fill='toself', line_color='LightSteelBlue', fillcolor='LightSteelBlue', showlegend=False, name='Conjugation Rate'))
+                    fig.add_trace(go.Scatter(x=np.concat([x,x_rev]), y=np.concat([np.percentile(trans_simple_conj,95,axis=1),np.percentile(trans_simple_conj,5,axis=1)[::-1]]), fill='toself', line_color='LightSteelBlue', fillcolor='LightSteelBlue', showlegend=False, name='Conjugation Rate'))
                     fig.add_trace(go.Scatter(x=x, y=trans_simple_conj.mean(axis=1), line_color='SteelBlue', showlegend=False, name='Conjugation Rate'))
                     fig.update_layout(font={'size': 14},
                                       height=445,
@@ -867,13 +870,13 @@ with ui.navset_card_pill(id="main_tabs"):
                     return fig
                 ui.markdown("""
                 #### Spatial Competition on Conjugation
-                The second method `proportion` also takes into account any other species in the community, and any spatial inhibition they may provide to conjugation. Even if species don't have any interaction via the interaction matrix, there should be an effect on conjugation rate due to the competition for space, and the limited ability for the donor to physically contact the recipient. The method takes `conjugation_rate` $\\Gamma$ and determines the `plasmid_transfer` rate:
+                The second, and default method `proportion` also takes into account any other species in the community, and any spatial inhibition they may provide to conjugation. Even if species don't have any interaction via the interaction matrix, there should be an effect on conjugation rate due to the competition for space, and the limited ability for the donor to physically contact the recipient. The method takes `conjugation_rate` $\\Gamma$ and determines the `plasmid_transfer` rate:
                 $$\\gamma=x_\\text{recipients}[\\Gamma(x_\\text{donors}+x_\\text{transconjugants})]\\times\\rho\\times\\frac{1}{\\lambda}$$
                 where $\\rho = \\text{prop}\\_\\text{donor + transconjugant} \\times \\text{prop}\\_\\text{recipient}$<br><br>
-                This method takes the simple `plasmid_transfer` rate and multiplies it by the proportion of cells in the population that can donate the plasmid and the proportion of cells in the population that can receive the plasmid. Therefore, the more cells there are the community, the lower the proportion of donors and recipients, and the less likely there are to come into contact with each other to allow conjugation to occur, even if there are high numbers of donor and recipient cells. This is similar to the crowding effect, this time implemented to influence plasmid transfer. This method is modulated by `prop_strength` $\\lambda\\in[0,1]$. The user entered value is then rescaled to the range $\\lambda\\in[\\rho,1]$ to prevent a divide by 0 error and take into account the strength of the effect.""")
+                This method takes the simple `plasmid_transfer` rate and multiplies it by the proportion of cells in the population that can donate the plasmid and the proportion of cells in the population that can receive the plasmid. Therefore, the more cells there are the community, the lower the proportion of donors and recipients, and the less likely they are to come into contact with each other for conjugation, even if there are high numbers of donor and recipient cells. This is similar to the crowding effect, implemented to influence plasmid transfer. This method is modulated by `prop_strength` $\\lambda\\in[0,1]$. The user entered value is then rescaled to the range $\\lambda\\in[\\rho,1]$ to prevent a divide by 0 error and take into account the strength of the effect.""")
                 @render_plotly(width='100%')
                 def spatial_conj_trans():
-                    x = np.logspace(-6, -1, 501, base=10)*5
+                    x = np.logspace(-6, -1, 101, base=10)*5
                     y = np.linspace(0, 1, 101)
                     trans_spatial_conj = np.load(f'{data_dir}/change_prop_strength.npy').mean(axis=2)
                     # Render figure layouts
@@ -897,7 +900,7 @@ with ui.navset_card_pill(id="main_tabs"):
                         @render_plotly(width='100%')
                         def inhibitions_trans():
                             x = np.linspace(0, 1.005, int(1.005/0.015)+1)
-                            y = np.linspace(0, 1, 101)
+                            y = np.linspace(0, 1, 51)
                             trans_spatial_conj = np.load(f'{data_dir}/change_inhibition.npy').mean(axis=2)
                             # Render figure layouts
                             fig = go.Figure(data=go.Heatmap(x=x, y=y, z=trans_spatial_conj.T, zsmooth='best',
@@ -956,7 +959,7 @@ with ui.navset_card_pill(id="main_tabs"):
                                         - `x0` (initial donor/recipient densities): $5\\times 10^{-5}$ (no transconjugants to start)
                                         - `x0` (initial community densities): 1
                                         - `conjugation_rate` (average plasmid conjugation rate): $5\\times 10^{-4}$""")
-                                ui.markdown("""This example simulation lets you play around with the parameters that inhibit conjugation, to identify the contributions of competitive interactions (values determined by $\\sigma$) vs spatial inhibition (given by $\\rho$) and the number of transconjugants formed. In this example, the community is allowed to find equilibrium before the donor and recipient are introduced (not plotted). Click the more info icon to see more information about the model, including the interaction matrix and growth rates generated for this run. The parameters used to run this interactive model are the same used to generate the graph above.""")
+                                ui.markdown("""This example simulation lets you play around with the parameters that inhibit conjugation, to identify the contributions of competitive interactions (values determined by $\\sigma$) vs spatial inhibition (given by $\\rho$) on the number of transconjugants formed. In this example, the community is allowed to find equilibrium before the donor and recipient are introduced (not plotted). Click the more info icon to see more information about the model, including the interaction matrix and growth rates generated for this run. The parameters used to run this interactive model are the same used to generate the graph above.""")
                         # Run model
                         @reactive.effect
                         def _():
@@ -971,7 +974,7 @@ with ui.navset_card_pill(id="main_tabs"):
                             change_compare_conj_alpha_init = change_compare_conj_alpha.get()
                             change_compare_conj_r.set( pd.DataFrame(change_compare_conj.r.reshape(1,len(change_compare_conj.r)), columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
                             change_compare_conj_r_init = change_compare_conj_r.get()
-                            change_compare_conj.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0, prop_strength=input.params_compare_spatial())  # solve ode
+                            change_compare_conj.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0, prop_strength=input.params_compare_spatial())  # solve ode
                             change_compare_conj_results.set(change_compare_conj.results)
                         # Generate new interaction matrix for model
                         @reactive.effect
@@ -984,12 +987,12 @@ with ui.navset_card_pill(id="main_tabs"):
                             change_compare_conj.randomise_interaction_matrix(connectivity=1, sigma=input.params_compare_sigma(), P_m=0, self_inhibition=0.1, intrinsic_growth=1)  # initialise interaction matrix
                             change_compare_conj_alpha.set( pd.DataFrame(change_compare_conj.alpha, columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
                             change_compare_conj_r.set( pd.DataFrame(change_compare_conj.r.reshape(1,len(change_compare_conj.r)), columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
-                            change_compare_conj.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0, prop_strength=input.params_compare_spatial())  # solve ode
+                            change_compare_conj.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0, prop_strength=input.params_compare_spatial())  # solve ode
                             change_compare_conj_results.set(change_compare_conj.results)
                         # Plot
                         @render_plotly(width='100%')
                         def plot_change_compare_conj():
-                            return plot_species_densities(change_compare_conj_results.get(), 1)
+                            return plot_species_densities(change_compare_conj_results.get().t, change_compare_conj_results.get().y, 1)
                 # Play with conjugation parameters
                 ui.markdown("""<br>""")
                 ui.markdown("""#### Alter Conjugation Parameters""")
@@ -997,7 +1000,7 @@ with ui.navset_card_pill(id="main_tabs"):
                     with ui.layout_columns(col_widths=[12]):
                         with ui.card():
                             ui.input_numeric(id='params_simple_conj', label='Input Conjugation Rate', value=5e-4, min=5e-10, max=5, width='100%')
-                            ui.input_slider(id='params_spatial_conj', label='Input Strength of Spatial Inhibition', value=0, min=0, max=1, step=0.01, width='100%')
+                            ui.input_slider(id='params_spatial_conj', label='Input Strength of Spatial Inhibition', value=0.1, min=0, max=1, step=0.01, width='100%')
                             ui.input_action_button(id='conj_new_alpha', label='Randomise a new interaction matrix')
                         # Transconjugant final numbers
                         with ui.value_box(showcase=icon('bacteria'), theme="purple"):
@@ -1051,7 +1054,7 @@ with ui.navset_card_pill(id="main_tabs"):
                     change_conj_alpha_init = change_conj_alpha.get()
                     change_conj_r.set( pd.DataFrame(change_conj.r.reshape(1,len(change_conj.r)), columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
                     change_conj_r_init = change_conj_r.get()
-                    change_conj.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=input.params_simple_conj(), susceptibility=params_susceptibility, drug_level=0, prop_strength=input.params_spatial_conj())  # solve ode
+                    change_conj.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=input.params_simple_conj(), susceptibility=params_susceptibility, drug_level=0, prop_strength=input.params_spatial_conj())  # solve ode
                     change_conj_results.set(change_conj.results)
                 # Generate new interaction matrix for model
                 @reactive.effect
@@ -1064,12 +1067,12 @@ with ui.navset_card_pill(id="main_tabs"):
                     change_conj.randomise_interaction_matrix(connectivity=1, sigma=0.6, P_m=0, self_inhibition=0.1, intrinsic_growth=1)  # initialise interaction matrix
                     change_conj_alpha.set( pd.DataFrame(change_conj.alpha, columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
                     change_conj_r.set( pd.DataFrame(change_conj.r.reshape(1,len(change_conj.r)), columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
-                    change_conj.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=input.params_simple_conj(), susceptibility=params_susceptibility, drug_level=0, prop_strength=input.params_spatial_conj())  # solve ode
+                    change_conj.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=input.params_simple_conj(), susceptibility=params_susceptibility, drug_level=0, prop_strength=input.params_spatial_conj())  # solve ode
                     change_conj_results.set(change_conj.results)
                 # Plot
                 @render_plotly(width='100%')
                 def plot_change_conj():
-                    return plot_species_densities(change_conj_results.get(), 1)
+                    return plot_species_densities(change_conj_results.get().t, change_conj_results.get().y, 1)
 
 
             # DRUG PERTURBATION        
@@ -1128,8 +1131,8 @@ with ui.navset_card_pill(id="main_tabs"):
                                 - `x0` (initial community densities): 1
                                 - `conjugation_rate` (average plasmid conjugation rate): $5\\times 10^{-4}$
                                 - `susceptibility` (donor, recipient and transconjugant): 0.05
-                                - `susceptibility` (community): 1
-                                - `drug_level` (magnitude of perturbation): 0.7""")
+                                - `susceptibility` (community): 0.5
+                                - `drug_level` (magnitude of perturbation): 0.5""")
                         ui.markdown("""This example simulation lets you play around with different introduction and removal times of the drug into the community, allowing you to see perturbation as well as recovery if desired. If `t_drug = 0`, then the drug is entered in the community from the start, otherwise it is entered at the time provided, (or not at all if `t_drug = 100`).  If `t_drug_removal = 100`, then the drug is not removed from the community at all and remains for the whole simulation run. In this example, the community is allowed to find equilibrium before the donor and recipient are introduced (not plotted). Click the more info icon to see more information about the model, including the interaction matrix and growth rates generated for this run.""")
                 # Run model
                 @reactive.effect
@@ -1137,7 +1140,7 @@ with ui.navset_card_pill(id="main_tabs"):
                     # Set up parameters
                     global change_tdrug, change_tdrug_alpha_init, change_tdrug_r_init
                     params_x0 = [5e-5, 5e-5, 0, 1]
-                    params_susceptibility = [0.05, 0.05, 0.05, 1]
+                    params_susceptibility = [0.05, 0.05, 0.05, 0.5]
                     if input.params_tdrug_recovery() == 0: tdrug_recovery = None
                     else: tdrug_recovery = int(input.params_tdrug_recovery())
                     # Run model
@@ -1147,7 +1150,7 @@ with ui.navset_card_pill(id="main_tabs"):
                     change_tdrug_alpha_init = change_tdrug_alpha.get()
                     change_tdrug_r.set( pd.DataFrame(change_tdrug.r.reshape(1,len(change_tdrug.r)), columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
                     change_tdrug_r_init = change_tdrug_r.get()
-                    change_tdrug.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0.7, t_drug=int(input.params_tdrug()), t_drug_recovery=tdrug_recovery)  # solve ode
+                    change_tdrug.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0.5, t_drug=int(input.params_tdrug()), t_drug_recovery=tdrug_recovery)  # solve ode
                     change_tdrug_results.set(change_tdrug.results)
                 # Generate new interaction matrix for model
                 @reactive.effect
@@ -1155,36 +1158,36 @@ with ui.navset_card_pill(id="main_tabs"):
                 def _():
                     # Parameters for drug recovery
                     params_x0 = [5e-5, 5e-5, 0, 1]
-                    params_susceptibility = [0.05, 0.05, 0.05, 1]
+                    params_susceptibility = [0.05, 0.05, 0.05, 0.5]
                     if input.params_tdrug_recovery() == 0: tdrug_recovery = None
                     else: tdrug_recovery = int(input.params_tdrug_recovery())
                     # Run model
                     change_tdrug.randomise_interaction_matrix(connectivity=1, sigma=0.6, P_m=0, self_inhibition=0.1, intrinsic_growth=1)  # initialise interaction matrix
                     change_tdrug_alpha.set( pd.DataFrame(change_tdrug.alpha, columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
                     change_tdrug_r.set( pd.DataFrame(change_tdrug.r.reshape(1,len(change_tdrug.r)), columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
-                    change_tdrug.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0.7, t_drug=int(input.params_tdrug()), t_drug_recovery=tdrug_recovery)  # solve ode
+                    change_tdrug.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0.5, t_drug=int(input.params_tdrug()), t_drug_recovery=tdrug_recovery)  # solve ode
                     change_tdrug_results.set(change_tdrug.results)
                 # Plot
                 @render_plotly(width='100%')
                 def plot_change_tdrug():
-                    return plot_species_densities(change_tdrug_results.get(), 1)
+                    return plot_species_densities(change_tdrug_results.get().t, change_tdrug_results.get().y, 1)
 
                 # Go through each of the parameters affecting drug perturbation
                 with ui.accordion(id='model_perturbation', open=['Drug Strength', 'Susceptibility']):
 
                     # Drug Strength
                     with ui.accordion_panel('Drug Strength'):
-                        ui.markdown("""The drug strength $p$ is given as a proportion on a scale of $0$ to $1$ to be able to modulate the strength of the perturbation. When the community is much more susceptible to the drug than the donor, recipient, and transconjugant, the drug can perturb the surrounding community, allowing the donor and recipient to overgrow and conjugation to occur.""")
+                        ui.markdown("""The drug strength $p$ is given as a proportion on a scale of $0$ to $1$ to be able to modulate the strength of the perturbation. In the graph below, when the community is much more susceptible to the drug than the donor, recipient, and transconjugant, the drug can perturb the surrounding community, allowing the donor and recipient to overgrow and conjugation to occur. However, too high a drug concentration can affect the donor and recipient's growth, even if the have very low susceptibilities to it.""")
                         @render_plotly(width='100%')
                         def drug_strength_trans():
-                            x = np.linspace(0, 1, 101)
+                            x = np.linspace(0, 1, 51)
                             x_rev = x[::-1]
                             trans_drug_strength = np.load(f'{data_dir}/change_drug_strength.npy')
                             # Render figure layouts
                             fig = go.Figure()
                             fig.update_layout(plot_bgcolor='#eff5fa')
                             # Render plot
-                            fig.add_trace(go.Scatter(x=np.concat([x,x_rev]), y=np.concat([trans_drug_strength.max(axis=1),trans_drug_strength.min(axis=1)[::-1]]), fill='toself', line_color='LightSteelBlue', fillcolor='LightSteelBlue', showlegend=False, name='Drug Strength'))
+                            fig.add_trace(go.Scatter(x=np.concat([x,x_rev]), y=np.concat([np.percentile(trans_drug_strength,95,axis=1),np.percentile(trans_drug_strength,5,axis=1)[::-1]]), fill='toself', line_color='LightSteelBlue', fillcolor='LightSteelBlue', showlegend=False, name='Drug Strength'))
                             fig.add_trace(go.Scatter(x=x, y=trans_drug_strength.mean(axis=1), line_color='SteelBlue', showlegend=False, name='Drug Strength'))
                             fig.update_layout(font={'size': 14},
                                               height=445,
@@ -1198,7 +1201,7 @@ with ui.navset_card_pill(id="main_tabs"):
                         with ui.layout_columns(col_widths=[5, 7]):
                             with ui.layout_columns(col_widths=[12]):
                                 with ui.card():
-                                    ui.input_slider(id='params_drug_strength', label='Input Drug Strength', value=0.7, min=0, max=1, step=0.01, width='100%')
+                                    ui.input_slider(id='params_drug_strength', label='Input Drug Strength', value=0.5, min=0, max=1, step=0.01, width='100%')
                                     ui.input_action_button(id='drug_strength_new_alpha', label='Randomise a new interaction matrix', width='100%')
                                 # Transconjugant final numbers
                                 with ui.value_box(showcase=icon('bacteria'), theme="purple"):
@@ -1239,7 +1242,7 @@ with ui.navset_card_pill(id="main_tabs"):
                                         - `x0` (initial community densities): 1
                                         - `conjugation_rate` (average plasmid conjugation rate): $5\\times 10^{-4}$
                                         - `susceptibility` (donor, recipient and transconjugant): 0.05
-                                        - `susceptibility` (community): 0.7""")
+                                        - `susceptibility` (community): 0.5""")
                                 ui.markdown("""This example simulation lets you play around with different drug strengths, $p$, on a scale between 0 and 1. The higher the drug strength, the stronger an effect it will have on the bacterial species. In this example, the community is allowed to find equilibrium before the donor and recipient are introduced (not plotted). Click the more info icon to see more information about the model, including the interaction matrix and growth rates generated for this run.  The parameters used to run this interactive model are the same used to generate the graph above.""")
                         # Run model
                         @reactive.effect
@@ -1247,7 +1250,7 @@ with ui.navset_card_pill(id="main_tabs"):
                             # Set up parameters
                             global change_drug_strength, change_drug_strength_alpha_init, change_drug_strength_r_init
                             params_x0 = [5e-5, 5e-5, 0, 1]
-                            params_susceptibility = [0.05, 0.05, 0.05, 0.7]
+                            params_susceptibility = [0.05, 0.05, 0.05, 0.5]
                             # Run model
                             change_drug_strength = ode_lotka(n_species=1)  # initialise model
                             change_drug_strength.randomise_interaction_matrix(connectivity=1, sigma=0.6, P_m=0, self_inhibition=0.1, intrinsic_growth=1)  # initialise interaction matrix
@@ -1255,7 +1258,7 @@ with ui.navset_card_pill(id="main_tabs"):
                             change_drug_strength_alpha_init = change_drug_strength_alpha.get()
                             change_drug_strength_r.set( pd.DataFrame(change_drug_strength.r.reshape(1,len(change_drug_strength.r)), columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
                             change_drug_strength_r_init = change_drug_strength_r.get()
-                            change_drug_strength.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=input.params_drug_strength())  # solve ode
+                            change_drug_strength.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=input.params_drug_strength())  # solve ode
                             change_drug_strength_results.set(change_drug_strength.results)
                         # Generate new interaction matrix for model
                         @reactive.effect
@@ -1263,17 +1266,17 @@ with ui.navset_card_pill(id="main_tabs"):
                         def _():
                             # Determine strength of interactions - needs lower interactions with more species to solve matrix
                             params_x0 = [5e-5, 5e-5, 0, 1]
-                            params_susceptibility = [0.05, 0.05, 0.05, 0.7]
+                            params_susceptibility = [0.05, 0.05, 0.05, 0.5]
                             # Run model
                             change_drug_strength.randomise_interaction_matrix(connectivity=1, sigma=0.6, P_m=0, self_inhibition=0.1, intrinsic_growth=1)  # initialise interaction matrix
                             change_drug_strength_alpha.set( pd.DataFrame(change_drug_strength.alpha, columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
                             change_drug_strength_r.set( pd.DataFrame(change_drug_strength.r.reshape(1,len(change_drug_strength.r)), columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
-                            change_drug_strength.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=input.params_drug_strength())  # solve ode
+                            change_drug_strength.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=input.params_drug_strength())  # solve ode
                             change_drug_strength_results.set(change_drug_strength.results)
                         # Plot
                         @render_plotly(width='100%')
                         def plot_change_drug_strength():
-                            return plot_species_densities(change_drug_strength_results.get(), 1)
+                            return plot_species_densities(change_drug_strength_results.get().t, change_drug_strength_results.get().y, 1)
 
                     # Susceptibility
                     with ui.accordion_panel('Susceptibility'):
@@ -1327,7 +1330,7 @@ with ui.navset_card_pill(id="main_tabs"):
                                         ui.input_slider(id='params_sus_donor', label='Donor', value=0.05, min=0, max=1, step=0.01, width='100%')
                                         ui.input_slider(id='params_sus_recip', label='Recipient', value=0.05, min=0, max=1, step=0.01, width='100%')
                                         ui.input_slider(id='params_sus_trans', label='Transconjugant', value=0.05, min=0, max=1, step=0.01, width='100%')
-                                        ui.input_slider(id='params_sus_spec1', label='Species A', value=1, min=0, max=1, step=0.01, width='100%')
+                                        ui.input_slider(id='params_sus_spec1', label='Species A', value=0.5, min=0, max=1, step=0.01, width='100%')
                                     ui.input_action_button(id='sus_new_alpha', label='Randomise a new interaction matrix', width='100%')
                                 # Transconjugant final numbers
                                 with ui.value_box(showcase=icon('bacteria'), theme="purple"):
@@ -1367,8 +1370,8 @@ with ui.navset_card_pill(id="main_tabs"):
                                         - `x0` (initial donor/recipient densities): $5\\times 10^{-5}$ (no transconjugants to start)
                                         - `x0` (initial community densities): 1
                                         - `conjugation_rate` (average plasmid conjugation rate): $5\\times 10^{-4}$
-                                        - `drug_strength`: 0.7""")
-                                ui.markdown("""This example simulation lets you play around with different donor, recipient, transconjugant and community susceptibilities, $\\epsilon$, as a scale between 0 and 1. The higher the drug susceptibility, the stronger an effect it will have on the bacterial species. While in the example, the transconjugants takes from either the donor or recipient susceptibilities, it can have a new susceptibility entirely - ie. gaining the plasmid gives an improved resistance compared to the donor and recipient. In this example, the community is allowed to find equilibrium before the donor and recipient are introduced (not plotted). Click the more info icon to see more information about the model, including the interaction matrix and growth rates generated for this run. The parameters used to run this interactive model are the same used to generate the graph above.""")
+                                        - `drug_strength`: 0.5""")
+                                ui.markdown("""This example simulation lets you play around with different donor, recipient, transconjugant and community susceptibilities, $\\epsilon$, as a scale between 0 and 1. The higher the drug susceptibility, the stronger an effect it will have on the bacterial species. While in the example, the transconjugants take from either the donor or recipient susceptibilities, it can have a new susceptibility entirely - ie. gaining the plasmid gives an improved resistance compared to the donor and recipient. In this example, the community is allowed to find equilibrium before the donor and recipient are introduced (not plotted). Click the more info icon to see more information about the model, including the interaction matrix and growth rates generated for this run. The parameters used to run this interactive model are the same used to generate the graph above.""")
                         # Run model
                         @reactive.effect
                         def _():
@@ -1383,7 +1386,7 @@ with ui.navset_card_pill(id="main_tabs"):
                             change_sus_alpha_init = change_sus_alpha.get()
                             change_sus_r.set( pd.DataFrame(change_sus.r.reshape(1,len(change_sus.r)), columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
                             change_sus_r_init = change_sus_r.get()
-                            change_sus.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0.7)  # solve ode
+                            change_sus.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0.5)  # solve ode
                             change_sus_results.set(change_sus.results)
                         # Generate new interaction matrix for model
                         @reactive.effect
@@ -1396,12 +1399,12 @@ with ui.navset_card_pill(id="main_tabs"):
                             change_sus.randomise_interaction_matrix(connectivity=1, sigma=0.6, P_m=0, self_inhibition=0.1, intrinsic_growth=1)  # initialise interaction matrix
                             change_sus_alpha.set( pd.DataFrame(change_sus.alpha, columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
                             change_sus_r.set( pd.DataFrame(change_sus.r.reshape(1,len(change_sus.r)), columns=['donor', 'recipient', 'transconjugants', 'species_A']) )
-                            change_sus.solve_ode(t_start=0, t_end=100, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0.7)  # solve ode
+                            change_sus.solve_ode(t_start=0, t_end=300, x0=params_x0, conjugation_rate=5e-4, susceptibility=params_susceptibility, drug_level=0.5)  # solve ode
                             change_sus_results.set(change_sus.results)
                         # Plot
                         @render_plotly(width='100%')
                         def plot_change_sus():
-                            return plot_species_densities(change_sus_results.get(), 1)
+                            return plot_species_densities(change_sus_results.get().t, change_sus_results.get().y, 1)
 
 
     # RUN THE MODEL PANEL
@@ -1410,13 +1413,14 @@ with ui.navset_card_pill(id="main_tabs"):
         # Markdown
         ui.markdown("""
         ## **Running the Model**
-        Once the parameters of the model to set things up as described, and the interaction matrix and growth rates have been calculated, the system of ODEs can be solved. The `scipy` function `solve_ivp()` is used from `t_start < t < t_end` to solve the system of equations:
+        Once the parameters of the model have been set up, and the interaction matrix and growth rates have been calculated, the system of ODEs can be solved. The `scipy` function `solve_ivp()` is used from `t_start < t < t_end` to solve the system of equations:
         $$ \\begin{bmatrix} dDdt \\\\\ dRdt \\\\\ dTdt \\\\\ dC_1dt \\\\\ ... \\end{bmatrix} =
         \\begin{bmatrix} dX_Ddt \\\\\ dX_Rdt \\\\\ dX_Tdt \\\\\ dX_{C_1}dt \\\\\ ... \\end{bmatrix} -
-        \\begin{bmatrix} \\epsilon_Dp(t) \\\\\ \\epsilon_Rp(t) \\\\\ \\epsilon_Tp(t) \\\\\ \\epsilon_{C_1}p(t) \\\\\ ... \\end{bmatrix} +
+        \\begin{bmatrix} X_Dm_D \\\\\ X_Rm_R \\\\\ X_Tm_T \\\\\ X_{C_1}m_{C_1} \\\\\ ... \\end{bmatrix} -
+        \\begin{bmatrix} X_D\\epsilon_Dp(t) \\\\\ X_R\\epsilon_Rp(t) \\\\\ X_T\\epsilon_Tp(t) \\\\\ X_{C_1}\\epsilon_{C_1}p(t) \\\\\ ... \\end{bmatrix} +
         \\begin{bmatrix} 0 \\\\\ - \\gamma \\\\\ \\gamma \\\\\ 0 \\\\\ ... \\end{bmatrix}
         $$
-        where $$dXdt = X \\left[ r + (\\mathbf{\\alpha} \\times \\mathbf{\\overrightarrow{X}}) \\right]$$
+        where $\\mathbf{dXdt} = \\mathbf{X} \\left[ r + (\\mathbf{\\alpha} \\times \\mathbf{X}) \\right]$ and $\\mathbf{m} = 0.001 + 0.01\\mathbf{X}$<br><br>
         `solve_ivp` outputs the array of every timestep a calculation was done, as well as `(t_end + 1) x n_species` array with the population density for each species at each timepoint. This can be used for further analysis and graphing to view the outputs.<br><br>
         Here you can adjust any and all parameters to create a custom run of the model!<br><br>""")
 
@@ -1430,7 +1434,7 @@ with ui.navset_card_pill(id="main_tabs"):
                 with ui.layout_columns(col_widths=(3,3,3,3, 6,6)):
                     ui.input_checkbox(id='run_equilibrium', label='Run Equilibrium Step?', value=True, width='100%')
                     ui.input_checkbox(id='crowding_effect', label='Include Crowding Effect?', value=True, width='100%')
-                    ui.input_numeric(id='tend', label='Simulation End Time', value=100, min=0, step=1, width='100%')
+                    ui.input_numeric(id='tend', label='Simulation End Time', value=300, min=0, step=1, width='100%')
                     ui.input_numeric(id='n_species', label='Number of Commensal Species', value=1, min=0, max=26, step=1,width='100%')
                     # Set to simple
                     ui.input_action_button(id='set_to_simple', label='Set parameters to a simple one-species community', width='100%')
@@ -1445,12 +1449,12 @@ with ui.navset_card_pill(id="main_tabs"):
                         ui.update_slider(id='sigma', value=0.6)
                         # Drugs
                         ui.update_slider(id='tdrug', value=0)
-                        ui.update_slider(id='tdrug_recovery', value=100)
-                        ui.update_slider(id='drug_strength', value=0.7)
+                        ui.update_slider(id='tdrug_recovery', value=300)
+                        ui.update_slider(id='drug_strength', value=0.5)
                         # Conjugation
                         ui.update_slider(id='tdr', value=0)
                         ui.update_numeric(id='simple_conj', value=5e-4)
-                        ui.update_slider(id='spatial_conj', value=0)
+                        ui.update_slider(id='spatial_conj', value=0.1)
                         # Donor/Recip/Trans
                         for sp, x in zip(['donor', 'recip', 'trans'], [5e-5,5e-5,0]):
                             exec(f"ui.update_numeric(id='x0_{sp}', value={x})")  # noqa: S102
@@ -1458,17 +1462,21 @@ with ui.navset_card_pill(id="main_tabs"):
                             exec(f"ui.update_slider(id='sus_{sp}',  value=0.05)")  # noqa: S102
                         # Other parameters
                         ui.update_checkbox(id='run_equilibrium', value=True)
-                        ui.update_numeric(id='tend', value=100)
+                        ui.update_checkbox(id='crowding_effect', value=True)
+                        ui.update_checkbox(id='constrain_drt', value=True)
+                        ui.update_numeric(id='tend', value=300)
                         ui.update_numeric(id='n_species', value=1)
                         ui.update_numeric(id='x0_spec1', value=1)
                         ui.update_numeric(id='growth_spec1', value=1)
-                        ui.update_slider(id='sus_spec1',  value=1)
+                        ui.update_slider(id='sus_spec1',  value=0.5)
                     ui.input_action_button(id='set_to_hungate', label='Set parameters to recreate in vitro experiments with a simple oligo-mouse-microbiota-19 community', width='100%')
                     @reactive.effect
                     @reactive.event(input.set_to_hungate)
                     def _():
                         # Interaction matrix
                         ui.update_checkbox(id='dr_equal', value=True)
+                        ui.update_checkbox(id='crowding_effect', value=True)
+                        ui.update_checkbox(id='constrain_drt', value=True)
                         ui.update_slider(id='connectivity', value=0.9)
                         ui.update_slider(id='Pm', value=0.1)
                         ui.update_slider(id='s_i', value=0.1)
@@ -1476,11 +1484,11 @@ with ui.navset_card_pill(id="main_tabs"):
                         # Drugs
                         ui.update_slider(id='tdrug', value=0)
                         ui.update_slider(id='tdrug_recovery', value= int(50 + (5/24*50)))
-                        ui.update_slider(id='drug_strength', value=0.7)
+                        ui.update_slider(id='drug_strength', value=0.5)
                         # Conjugation
                         ui.update_slider(id='tdr', value=50)
                         ui.update_numeric(id='simple_conj', value=5e-4)
-                        ui.update_slider(id='spatial_conj', value=0.2)
+                        ui.update_slider(id='spatial_conj', value=0.1)
                         # Donor/Recip/Trans
                         for sp, x, s in zip(['donor', 'recip', 'trans'], [5e-5,5e-5,0], [0.05, 0.08, 0.05]):
                             exec(f"ui.update_numeric(id='x0_{sp}', value={x})")  # noqa: S102
@@ -1488,12 +1496,12 @@ with ui.navset_card_pill(id="main_tabs"):
                             exec(f"ui.update_slider(id='sus_{sp}',  value={s})")  # noqa: S102
                         # Other parameters
                         ui.update_checkbox(id='run_equilibrium', value=False)
-                        ui.update_numeric(id='tend', value=100)
+                        ui.update_numeric(id='tend', value=300)
                         ui.update_numeric(id='n_species', value=19)
                         for i in range(1,20):
                             exec(f"ui.update_numeric(id='x0_spec{i}', value=(1 + 0.5 * rd.random()))")  # noqa: S102
                             exec(f"ui.update_numeric(id='growth_spec{i}', value=1)")  # noqa: S102
-                            exec(f"ui.update_slider(id='sus_spec{i}',  value=(0.7 + 0.2 * rd.random()))")  # noqa: S102
+                            exec(f"ui.update_slider(id='sus_spec{i}',  value=(0.5 + 0.2 * rd.random()))")  # noqa: S102
 
             # Interaction Matrix
             with ui.card(fill=False):
@@ -1524,6 +1532,7 @@ with ui.navset_card_pill(id="main_tabs"):
                             def r_files():
                                 yield pd.DataFrame(model.r).to_csv()
                 ui.input_checkbox(id='dr_equal', label='Donor and Recipient are Same Species?', value=True, width='100%')
+                ui.input_checkbox(id='constrain_drt', label='Constrain DRT Interaction Parameters?', value=True, width='100%')
                 with ui.layout_columns(col_widths=(6,6, 6,6, 12, 6,6)):
                     ui.input_slider(id='connectivity', label='Connectivity', value=1, min=0, max=1, step=0.01, width='100%')
                     ui.input_slider(id='Pm', label='Positive Interactions', value=0, min=0, max=1, step=0.01, width='100%')
@@ -1574,7 +1583,7 @@ with ui.navset_card_pill(id="main_tabs"):
                             exec(f"growth.append(input.growth_spec{i}())")  # noqa: S102
                             exec(f"sus.append(input.sus_spec{i}())")  # noqa: S102
                         # Run model
-                        model.randomise_interaction_matrix(connectivity=input.connectivity(), sigma=input.sigma(), P_m=input.Pm(), self_inhibition=input.s_i(), intrinsic_growth=growth, donor_equal_recipient=input.dr_equal())
+                        model.randomise_interaction_matrix(connectivity=input.connectivity(), sigma=input.sigma(), P_m=input.Pm(), self_inhibition=input.s_i(), intrinsic_growth=growth, donor_equal_recipient=input.dr_equal(), constrain_drt=input.constrain_drt())
                         model_alpha_checks.set(model.good_alpha)
                         if model_alpha_checks.get() == 1:
                             model_alpha.set( pd.DataFrame(model.alpha, columns=['donor', 'recipient', 'transconjugants'] + [f'species_{ascii_uppercase[i]}' for i in range(input.n_species())]) )
@@ -1584,12 +1593,24 @@ with ui.navset_card_pill(id="main_tabs"):
                                             equilibrium=input.run_equilibrium(), plasmid_method='proportion', prop_strength=input.spatial_conj(),
                                             t_dr=input.tdr(), t_drug=input.tdrug(), t_drug_recovery=input.tdrug_recovery())  # solve ode
                             model_results.set(model.results)
+            # Conjugation Parameters
+            with ui.card():
+                with ui.card_header():
+                    ui.markdown("""###### Conjugation Parameters""")
+                ui.input_slider(id='tdr', label='Donor and Recipient Introduction Time', value=0, min=0, max=300, step=1, width='100%')
+                @reactive.effect
+                def _():
+                    if input.tdr() > input.tend(): tdr = input.tend()
+                    else: tdr = input.tdr()
+                    ui.update_slider(id='tdr', value=tdr, max=input.tend())
+                ui.input_numeric(id='simple_conj', label='Conjugation Rate', value=5e-4, min=5e-10, max=5, width='100%')
+                ui.input_slider(id='spatial_conj', label='Strength of Spatial Inhibition', value=0.1, min=0, max=1, step=0.01, width='100%')
             # Drug Parameters
             with ui.card():
                 with ui.card_header():
                     ui.markdown("""###### Drug Parameters""")
-                ui.input_slider(id='tdrug', label='Drug Introduction Time', value=0, min=0, max=100, step=1, width='100%')
-                ui.input_slider(id='tdrug_recovery', label='Drug Removal Time', value=100, min=0, max=100, step=1, width='100%')
+                ui.input_slider(id='tdrug', label='Drug Introduction Time', value=0, min=0, max=300, step=1, width='100%')
+                ui.input_slider(id='tdrug_recovery', label='Drug Removal Time', value=300, min=0, max=300, step=1, width='100%')
                 @reactive.effect
                 def _():
                     if input.tdrug() > input.tend(): tdrug = input.tend()
@@ -1599,19 +1620,8 @@ with ui.navset_card_pill(id="main_tabs"):
                     tdrug_recovery = max(tdrug_recovery, tdrug)
                     ui.update_slider(id='tdrug', value=tdrug, max=input.tend())
                     ui.update_slider(id='tdrug_recovery', value=tdrug_recovery, max=input.tend())
-                ui.input_slider(id='drug_strength', label='Drug Strength', value=0.7, min=0, max=1, step=0.01, width='100%')                                                       
-            # Conjugation Parameters
-            with ui.card():
-                with ui.card_header():
-                    ui.markdown("""###### Conjugation Parameters""")
-                ui.input_slider(id='tdr', label='Donor and Recipient Introduction Time', value=0, min=0, max=100, step=1, width='100%')
-                @reactive.effect
-                def _():
-                    if input.tdr() > input.tend(): tdr = input.tend()
-                    else: tdr = input.tdr()
-                    ui.update_slider(id='tdr', value=tdr, max=input.tend())
-                ui.input_numeric(id='simple_conj', label='Conjugation Rate', value=5e-4, min=5e-10, max=5, width='100%')
-                ui.input_slider(id='spatial_conj', label='Strength of Spatial Inhibition', value=0.1, min=0, max=1, step=0.01, width='100%')
+                ui.input_slider(id='drug_strength', label='Drug Strength', value=0.5, min=0, max=1, step=0.01, width='100%')                                                       
+            
             # Donor parameters
             with ui.card(fill=False):
                 with ui.card_header():
@@ -1859,7 +1869,7 @@ with ui.navset_card_pill(id="main_tabs"):
                     exec(f"susceptibility.append(input.sus_spec{i}())")  # noqa: S102
                 # Run model
                 model = ode_lotka(input.n_species())  # initialise model
-                model.randomise_interaction_matrix(connectivity=input.connectivity(), sigma=input.sigma(), P_m=input.Pm(), self_inhibition=input.s_i(), intrinsic_growth=growth, donor_equal_recipient=input.dr_equal())
+                model.randomise_interaction_matrix(connectivity=input.connectivity(), sigma=input.sigma(), P_m=input.Pm(), self_inhibition=input.s_i(), intrinsic_growth=growth, donor_equal_recipient=input.dr_equal(), constrain_drt=input.constrain_drt())
                 model_alpha_checks.set(model.good_alpha)
                 if model_alpha_checks.get() == 1:
                     model_alpha.set( pd.DataFrame(model.alpha, columns=['donor', 'recipient', 'transconjugants'] + [f'species_{ascii_uppercase[i]}' for i in range(input.n_species())]) )
@@ -1877,7 +1887,7 @@ with ui.navset_card_pill(id="main_tabs"):
             @reactive.event(input.species_new_alpha)
             def _():
                 # Run model
-                model.randomise_interaction_matrix(connectivity=input.connectivity(), sigma=input.sigma(), P_m=input.Pm(), self_inhibition=input.s_i(), intrinsic_growth=growth, donor_equal_recipient=input.dr_equal())
+                model.randomise_interaction_matrix(connectivity=input.connectivity(), sigma=input.sigma(), P_m=input.Pm(), self_inhibition=input.s_i(), intrinsic_growth=growth, donor_equal_recipient=input.dr_equal(), constrain_drt=input.constrain_drt())
                 model_alpha_checks.set(model.good_alpha)
                 if model_alpha_checks.get() == 1:
                     model_alpha.set( pd.DataFrame(model.alpha, columns=['donor', 'recipient', 'transconjugants'] + [f'species_{ascii_uppercase[i]}' for i in range(input.n_species())]) )
@@ -1890,11 +1900,193 @@ with ui.navset_card_pill(id="main_tabs"):
             # Plot
             @render.text
             def no_plot_possible():
-                if model_alpha_checks.get() == -1: return "The interaction matrix is hard to solve, so no simulation was not run. Please change the interaction matrix parameters. It is likely the sigma values are too big with too many species, try reducing species or decreasing sigma."
+                if model_alpha_checks.get() == -1: return "The interaction matrix is hard to solve, so no simulation was run. Please change the interaction matrix parameters. It is likely the sigma values are too big with too many species, try reducing species or decreasing sigma."
             @render_plotly(width='100%')
             def plot_model():
-                if model_alpha_checks.get() != -1: return plot_species_densities(model_results.get(), input.n_species())
+                if model_alpha_checks.get() != -1: return plot_species_densities(model_results.get().t, model_results.get().y, input.n_species())
 
+
+
+    # RUN THE MODEL PANEL
+    with ui.nav_panel("Experimental Conditions"):
+
+        # Introduction
+        ui.markdown("""
+        ## **Experimental Conditions**
+        Now that a model has been constructed, incorporating parameters that allow us to:
+        - model species growth - where intrinsic growth rates $\\approx 1$
+        - include competitive or cooperative species interactions (from the gLV model) - with self-inhibition set as $0.1$ and no positive interactions, $P_m=0$
+        - incorporate conjugation between donor and recipient species - here set at very low rates of $5\\times10^{-4}$
+        - consider the crowding effect (for impact of spatial or nutrient competition) - where $\\mathbf{m} = 0.001+0.01\\mathbf{X}$
+        - allow antibiotic perturbation<br>
+        we can now try to replicate experimental conditions.
+        <hr>""")
+        
+        with ui.navset_pill_list(id="exp_tabs", widths=(2,10)):
+        
+                    # Establishing Colonisation Resistance
+                    with ui.nav_panel("Establishing CR"):
+                        ui.markdown("""
+                        ### Establishing Colonisation Resistance in a Simple Community
+                        Let's start with a model with 1 commensal species, which will be used to represent the gut community. The simulation will be run 100 times to generate different interaction matrices, and determine the overall behaviour with the given conditions.<br><br>
+                        In a model where this commensal species very weakly interact with the donor, recipient and transconjugants (connectivity, $C=0$), we can see that all species grow to their maximum carrying capacity.
+                        <br><br>""")
+                        @render_plotly(width='100%', height='550px')
+                        def plot_no_cr():
+                            no_cr_trans = np.load(f'{data_dir}/exp_no_cr_trans.npy')
+                            return plot_species_densities(np.arange(0,201), no_cr_trans.mean(axis=0), 1, title='<b>Average Population Density With Weak Colonisation Resistance Over 100 Runs<b>')
+                        ui.markdown("""<br>When we then adjust the parameters so that community has strong negative interactions with the donor, recipient and transconjugants (connectivity $C=1$ with $\\sigma=0.6$), the community provides colonisation resistance, suppressing the growth of the donor and recipients so that fewer transconjugants are able to form.<br><br>""")
+                        @render_plotly(width='100%', height='550px')
+                        def plot_cr():
+                            cr_trans = np.load(f'{data_dir}/exp_cr_trans.npy')
+                            return plot_species_densities(np.arange(0,201), cr_trans.mean(axis=0), 1, title='<b>Average Population Density With Strong Colonisation Resistance Over 100 Runs<b>')
+                        ui.markdown("""<br>However, when we take that same community with the strong negative interactions, and then perturb it with an antibiotic (drug strength, $p=0.5$ and susceptibility, $\\epsilon=1$), compared to a resistant donor, recipient and transconjugant ($\\epsilon=0.05$), colonisation resistance is removed. The antibiotic strongly negatively affects the growth of the commensal species, while the donor and recipient strains are able to grow much more effectively and conjugation can occur.<br><br>""")
+                        @render_plotly(width='100%', height='550px')
+                        def plot_cr_perturb():
+                            cr_perturb = np.load(f'{data_dir}/exp_cr_perturb.npy')
+                            return plot_species_densities(np.arange(0,201), cr_perturb.mean(axis=0), 1, title='<b>Average Population Density When Removing CR with Antibiotics Over 100 Runs<b>')
+                        ui.markdown("""<br>You can see the difference between the final donor, recipient, and transconjugant densities under these three conditions. The donor and recipient grow to a much higher density without colonisation resistance than with it, and a higher density of transconjugants forms. However, with  antibiotics that perturb the community, the donor and recipient grow again. Additionally, as the population density of the perturbed commensal species is decreased, meaning there is less spatial inhibition for both growth and conjugation, and more transconjugants can form than in an unperturbed community, even without colonisation resistance.<br><br>""")
+                        @render_plotly(width="100%", height='450px')
+                        def cr_bar_plots():
+                            no_cr_trans = np.load(f'{data_dir}/exp_no_cr_trans.npy')
+                            cr_trans = np.load(f'{data_dir}/exp_cr_trans.npy')
+                            cr_perturb = np.load(f'{data_dir}/exp_cr_perturb.npy')
+                            donors = [no_cr_trans[:,0,-1].mean(axis=0), cr_trans[:,0,-1].mean(axis=0), cr_perturb[:,0,-1].mean(axis=0)]
+                            recipients = [no_cr_trans[:,1,-1].mean(axis=0), cr_trans[:,1,-1].mean(axis=0), cr_perturb[:,1,-1].mean(axis=0)]
+                            trans = [no_cr_trans[:,2,-1].mean(axis=0), cr_trans[:,2,-1].mean(axis=0), cr_perturb[:,2,-1].mean(axis=0)]
+                            condition=['weak CR', 'strong CR', 'strong CR + antibiotic']
+                            fig = go.Figure()
+                            fig.update_layout(plot_bgcolor='#eff5fa')
+                            fig.add_trace(go.Bar(name='donors', x=condition, y=donors))
+                            fig.add_trace(go.Bar(name='recipients', x=condition, y=recipients))
+                            fig.add_trace(go.Bar(name='transconjuants', x=condition, y=trans))
+                            # Change the bar mode
+                            fig.update_layout(barmode='group',
+                                            height=450,
+                                            font={'size': 14},
+                                            title='<b>Final Population Density Without and With Colonisation Resistance<b>',
+                                            title_font={'size': 20},
+                                            xaxis_title='Condition',
+                                            xaxis={'tickfont': {'size': 18}},
+                                            yaxis_title='Species Population Density',
+                                            yaxis={'tickfont': {'size':18}})
+                            return fig
+                        ui.markdown("""<br>Similarly, without colonisation resistance, the range of donor and recipient susceptibilities that transconjugants can grow is much greater. There is a narrower range of susceptibilities that transconjugants form with colonisation resistance. However, with a community susceptible to antibiotics, even when it is highly resistant to colonisation, it can be perturbed enough to allow transconjugants to form again at a wider range of donor and recipient susceptibilities. Additionally, higher densities of transconjugants form as there is a decreased overall community density compared to a community without connectivity or perturbation. This therefore reduces the spatial inhibition that prevents transconjugants from forming.""")
+                        @render_plotly(width='100%', height='545px')
+                        def sus_plot_no_cr():
+                            x = np.linspace(0, 1, 21)
+                            y = np.linspace(0, 1, 21)
+                            sus_plot_no_cr = np.load(f'{data_dir}/exp_no_cr_sus.npy').mean(axis=2)
+                            sus_plot_cr = np.load(f'{data_dir}/exp_cr_sus.npy').mean(axis=2)
+                            sus_plot_cr_perturb = np.load(f'{data_dir}/exp_cr_perturb_sus.npy').mean(axis=2)
+                            # Render figure layouts
+                            fig = make_subplots(rows=1, cols=3, subplot_titles=("With Weak Colonisation Resistance (CR)", "With Strong Colonisation Resistance(CR)", "With Strong CR and Antibiotic Perturbation"))
+                            fig.add_trace(go.Heatmap(x=x, y=y, z=sus_plot_no_cr,
+                                                    coloraxis="coloraxis",
+                                                    hovertemplate="donor susceptibility: %{x}<br>recipient susceptibility: %{y}<br>transconjugant pop density: %{z}<extra></extra>"),
+                                        row=1, col=1)
+                            fig.update_xaxes(title_text="Donor Susceptibility", row=1, col=1)
+                            fig.update_yaxes(title_text="Recipient Susceptibility", row=1, col=1)
+                            fig.add_trace(go.Heatmap(x=x, y=y, z=sus_plot_cr,
+                                                    coloraxis="coloraxis",
+                                                    hovertemplate="donor susceptibility: %{x}<br>recipient susceptibility: %{y}<br>transconjugant pop density: %{z}<extra></extra>"),
+                                        row=1, col=2)
+                            fig.update_xaxes(title_text="Donor Susceptibility", row=1, col=2)
+                            fig.update_yaxes(title_text="Recipient Susceptibility", row=1, col=2)
+                            fig.add_trace(go.Heatmap(x=x, y=y, z=sus_plot_cr_perturb,
+                                                    coloraxis="coloraxis",
+                                                    hovertemplate="donor susceptibility: %{x}<br>recipient susceptibility: %{y}<br>transconjugant pop density: %{z}<extra></extra>"),
+                                        row=1, col=3)
+                            fig.update_xaxes(title_text="Donor Susceptibility",row=1, col=3)
+                            fig.update_yaxes(title_text="Recipient Susceptibility", row=1, col=3)
+                            fig.update_layout(plot_bgcolor='#eff5fa',
+                                            height=545,
+                                            margin={'t':55},
+                                            coloraxis = {'colorscale':'magma', 'colorbar':{'title':'Final Transconjugant Pop Density','orientation':'h', 'y':-0.28}},
+                                            title_text='<b>Conjugation Rate on Change in Transconjugant Population Density</b>',
+                                            title_font={'size': 20})
+                            return fig
+
+                    # A Two Species Community
+                    with ui.nav_panel("A Two Species Community"):
+                        ui.markdown("""
+                                    ### Scaling Up - A Two Species Community
+                                    Now let's consider a model with 2 commensal species.<br><br>
+                                    Interactions between the commensal species are weak ($\\sigma=0.1$). Species A only interacts very weakly with the pathogens ($\\sigma=0.01$). Species B, however, has very strong interactions with the pathogens ($\\sigma=0.6$), and the pathogens in return have somewhat negative inhibition on Species B in return ($\\sigma=0.2$). Each species has two strains, strain a which is susceptible to antibiotics ($\\epsilon=0.8$) and strain b which is equally as resistant as the donor, recipient and transconjugant strains ($\\epsilon=0.05$). The simulation will be run 100 times to generate different interaction matrices, and determine the overall behaviour of the population with drug perturbation ($p=0.5$) in communities made of different combinations of resistant and susceptible species.
+                                    <br><br>""")
+                        with ui.layout_columns(col_widths=[6, 6]):
+                            with ui.card():
+                                with ui.card_header():
+                                    ui.markdown("""<br><b>Species A Suscpetible, Species B Susceptible</b>""")
+                                    with ui.toolbar(align="right"):
+                                        ui.toolbar_input_select(id="view_AaBa", label="View Mode", choices=["Graph", "Explanation"], show_label=True)
+                                @render.text
+                                def text_AaBa():
+                                    if input.view_AaBa()=='Explanation': return "Both Species A and B are susceptible (the community composition is Aa and Ba), and so both are strongly perturbed by the antibiotic, allowing the donor and recipient to grow to saturation and transconjugants to form."
+                                @render_plotly(width='100%')
+                                def plot_AaBa():
+                                    species2_model_trans = np.load(f'{data_dir}/exp_2species_model.npy')
+                                    if input.view_AaBa()=='Graph': return plot_species_densities(np.arange(0,201), species2_model_trans[0].mean(axis=0), 2, title='<b><b>', orientation='h')
+                            with ui.card():
+                                with ui.card_header():
+                                    ui.markdown("""<br><b>Species A Resistant, Species B Susceptible</b>""")
+                                    with ui.toolbar(align="right"):
+                                        ui.toolbar_input_select(id="view_AbBa", label="View Mode", choices=["Graph", "Explanation"], show_label=True)
+                                @render.text
+                                def text_AbBa():
+                                    if input.view_AbBa()=='Explanation': return "Species A is resistant (Ab) and Species B is suceptible (Ba). Therefore, only Species Ba is strongly perturbed by the antibiotic. Despite high densities of Species Ab remaining in the population, it has only very weak interactions with the donor and recipient, once again allowing them to grow to saturation and transconjugants to form. However, the spatial inhibition from another species in the population can prevent contact between donors and recipients, so slightly less transconjugants form than when both commensal species are susceptible."
+                                @render_plotly(width='100%')
+                                def plot_AbBa():
+                                    species2_model_trans = np.load(f'{data_dir}/exp_2species_model.npy')
+                                    if input.view_AbBa()=='Graph': return plot_species_densities(np.arange(0,201), species2_model_trans[1].mean(axis=0), 2, title='<b><b>', orientation='h')
+                            with ui.card():
+                                with ui.card_header():
+                                    ui.markdown("""<br><b>Species A Suscpetible, Species B Resistant</b>""")
+                                    with ui.toolbar(align="right"):
+                                        ui.toolbar_input_select(id="view_AaBb", label="View Mode", choices=["Graph", "Explanation"], show_label=True)
+                                @render.text
+                                def text_AaBb():
+                                    if input.view_AaBb()=='Explanation': return "Species A is susceptible (Aa) and Species B is resistant (Bb).Therefore, only Species Aa is strongly perturbed by the antibiotic. This allows Species Bb to remain. As it has strong negative interactions with the donor, recipient and transconjugant, it strongly suppresses their growth (though they have an effect on Species Bb's growth in return), as well as blocking the physical contact necessary for conjugation to occur, and transconjugants are not able to grow as easily."
+                                @render_plotly(width='100%')
+                                def plot_AaBb():
+                                    species2_model_trans = np.load(f'{data_dir}/exp_2species_model.npy')
+                                    if input.view_AaBb()=='Graph': return plot_species_densities(np.arange(0,201), species2_model_trans[2].mean(axis=0), 2, title='<b><b>', orientation='h')
+                            with ui.card():
+                                with ui.card_header():
+                                    ui.markdown("""<br><b>Species A Resistant, Species B Resistant</b>""")
+                                    with ui.toolbar(align="right"):
+                                        ui.toolbar_input_select(id="view_AbBb", label="View Mode", choices=["Graph", "Explanation"], show_label=True)
+                                @render.text
+                                def text_AbBb():
+                                    if input.view_AbBb()=='Explanation': return "Both species A and B are resistant (the community composition is Ab and Bb), and so neither are perturbed by the antibiotic. This prevents the donor and recipient from growing to saturation and transconjugants from forming. However, with both Species Ab and Species Bb growing together, they have an impact on each other. As Species Bb is influenced by negative interactions from Species Aa as well as the donor, recipient and transconjugant, it's growth is more suppressed compared to when it grows without Species A, allowing the donor and recipient to grow a bit better. However, the overall increased population density competing for space and inhibiting contact between donors and recipients means less transconjugants form than in the community with Species Aa and Species Bb."
+                                @render_plotly(width='100%')
+                                def plot_AbBb():
+                                    species2_model_trans = np.load(f'{data_dir}/exp_2species_model.npy')
+                                    if input.view_AbBb()=='Graph': return plot_species_densities(np.arange(0,201), species2_model_trans[3].mean(axis=0), 2, title='<b><b>', orientation='h')
+                        ui.markdown("""<br>Each plot above is explained on the explanation tab. A summary of these results can be seen in the bar chart below. The donors and recipients grow best without any competition from Species A or B, when both are susceptible to antibiotics and are killed. Even when Species A is resistant, as it has weak interactions with the donor and recipient, it has little to no effect on the growth of the donors and recipients, though it can physically block the contact necessary for transconjugants to form. Conversley, with a resistant Species B, it has very strong interactions with the donor and recipient, as well as blocking contact between them, supressing the growth of transconjugants. Finally, with a resistant Species A and Species B, the strong negative interactions from Species B, as well as the physical competition from both commensal species blocking physical contact strongly supresses transconjugant growth.<br>""")
+                        @render_plotly(width="100%", height='450px')
+                        def species2_bar_plots():
+                            species2_model_trans = np.load(f'{data_dir}/exp_2species_model.npy')
+                            donors = species2_model_trans[:,:,0,-1].mean(axis=1)
+                            recipients = species2_model_trans[:,:,1,-1].mean(axis=1)
+                            trans = species2_model_trans[:,:,2,-1].mean(axis=1)
+                            condition=['A susceptible, B susceptible', 'A resistant, B susceptible', 'A susceptible, B resistant', 'A resistant, B resistant']
+                            fig = go.Figure()
+                            fig.update_layout(plot_bgcolor='#eff5fa')
+                            fig.add_trace(go.Bar(name='donors', x=condition, y=donors))
+                            fig.add_trace(go.Bar(name='recipients', x=condition, y=recipients))
+                            fig.add_trace(go.Bar(name='transconjuants', x=condition, y=trans))
+                            # Change the bar mode
+                            fig.update_layout(barmode='group',
+                                              height=450,
+                                              font={'size': 14},
+                                              title='<b>Population Density in a Community with Species A (weak interaction) and Species B (strong interaction)<b>',
+                                              title_font={'size': 20},
+                                              xaxis_title='Condition',
+                                              xaxis={'tickfont': {'size': 18}},
+                                              yaxis_title='Species Population Density',
+                                              yaxis={'tickfont': {'size':18}})
+                            return fig
 
 
 
@@ -1905,18 +2097,20 @@ with ui.navset_card_pill(id="main_tabs"):
 
 
 # --- FUNCTION TO MAKE THE PLOT ---
-def plot_species_densities(species_df, n_species, species_to_plot=None):
+def plot_species_densities(t, species_df, n_species, species_to_plot=None, title=None, orientation='v'):
     """Makes the plot that shows the bacterial densities over time
     Parameters:
+        t: the time array
         species_df: the species dataframe with all densities over time
         n_species: the total number of species to plot
         species_to_plot: list of the species to include; None = all
+        orientation: the orientation to plot the legend
     """
     # List all labels to print
     species_dict = {}
     all_labels = ['Donor', 'Recipient', 'Transconjugants'] + [f'Species {ascii_uppercase[i]}' for i in range(n_species)]
     for s in range(len(all_labels)):
-        species_dict.update({all_labels[s]: species_df.y[s]})
+        species_dict.update({all_labels[s]: species_df[s]})
     labels = species_to_plot if species_to_plot is not None else all_labels
     # Render figure layouts
     fig = go.Figure()
@@ -1928,20 +2122,21 @@ def plot_species_densities(species_df, n_species, species_to_plot=None):
         elif i == 1: colour = 'sienna'
         elif i == 2: colour = 'darkviolet'
         else: colour = colours[int(i / len(labels) * len(colours))]
-        fig.add_trace(go.Scatter(x=species_df.t,
+        fig.add_trace(go.Scatter(x=t,
                                  y=species_dict[species],
                                  mode='lines',
                                  name=species,
                                  legendgroup=species,
                                  line={'color': colour}))
+    if title==None: title=f'<b>Transconjugant Growth with {n_species} Community Species<b>'
     fig.update_layout(font={'size': 14},
                       height=550,
-                      title=f'<b>Transconjugant Growth with {n_species} Community Species<b>',
+                      title=title,
                       title_font={'size': 20},
                       xaxis_title='Time',
                       xaxis={'tickfont': {'size': 18}},
                       hovermode="x",
                       yaxis_title='Species Population Density',
                       yaxis={'tickfont': {'size':18}},
-                      legend={"title": 'Species', "groupclick": 'togglegroup'})
+                      legend={"title": 'Species', "groupclick": 'togglegroup', 'orientation':orientation})
     return fig
