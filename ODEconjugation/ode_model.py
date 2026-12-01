@@ -480,7 +480,8 @@ class ode_lotka:
                     self.results.y = np.concat([self.results.y, results.y[:,1:]], axis=1)
         
     def plot_results(self, t, y, title, figsize=(7,6), save_fig=False, filename='microbiota_density',
-                     ylim=None, legend=None, drt_colours=['magenta', 'b', 'black'], cmap='Spectral', max_colours=26):
+                     lowbound=None, highbound=None, alpha=0.1, ylim=None, legend=None,
+                     drt_colours=['magenta', 'b', 'black'], cmap='Spectral', max_colours=26):
         """Plots the graph of the community finding equilibrium, and potentially saves the figure.
         
         Parameters
@@ -497,6 +498,12 @@ class ode_lotka:
             determines if the figure should be saved to files
         filename : string, default='microbiota_density'
             the filename if the figure is saved
+        lowbound : np.array, default=None
+            the lower bounds of the confidence intervals to plot, if given
+        highbound : np.array, default=None
+            the higher bounds of confidence intervals to plot, if given
+        alpha : float, default=0.1
+            the transparency of the fill between values
         ylim : list, default=None
             sets the y-limits for the plot, if given
         legend : list, default=None
@@ -511,6 +518,9 @@ class ode_lotka:
         ax.set_prop_cycle(self.set_colours(drt_colours, cmap, max_colours))
         if not legend: 
             legend = ['Donor', 'Recipient', 'Transconjugants'] + [f'Species {i+1}' for i in range(self.n_species-3)]
+        if (lowbound is not None) and (highbound is not None):
+            for i in range(len(lowbound)):
+                plt.fill_between(t, lowbound[i], highbound[i], alpha=alpha)
         plt.plot(t, y, label=legend)
         ax.set_xlabel('Time')
         ax.set_ylabel('Population Density')
