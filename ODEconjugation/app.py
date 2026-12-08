@@ -1928,32 +1928,39 @@ with ui.navset_card_pill(id="main_tabs"):
                     with ui.nav_panel("Establishing CR"):
                         ui.markdown("""
                         ### Establishing Colonisation Resistance in a Simple Community
+                        <br>
                         Let's start with a model with 1 commensal species, which will be used to represent the gut community. The simulation will be run 100 times to generate different interaction matrices, and determine the overall behaviour with the given conditions.<br><br>
                         In a model where this commensal species very weakly interact with the donor, recipient and transconjugants (connectivity, $C=0$), we can see that all species grow to their maximum carrying capacity.
                         <br><br>""")
                         @render_plotly(width='100%', height='550px')
                         def plot_no_cr():
                             no_cr_trans = np.load(f'{data_dir}/exp_no_cr_trans.npy')
-                            return plot_species_densities(np.arange(0,201), no_cr_trans.mean(axis=0), 1, title='<b>Average Population Density With Weak Colonisation Resistance Over 100 Runs<b>')
+                            normalise_no_cr_trans = no_cr_trans / no_cr_trans.mean(axis=0).T.max()
+                            return plot_species_densities(np.arange(0,201), normalise_no_cr_trans.mean(axis=0), 1, title='<b>Average Population Density With Weak Colonisation Resistance Over 100 Runs<b>')
                         ui.markdown("""<br>When we then adjust the parameters so that community has strong negative interactions with the donor, recipient and transconjugants (connectivity $C=1$ with $\\sigma=0.6$), the community provides colonisation resistance, suppressing the growth of the donor and recipients so that fewer transconjugants are able to form.<br><br>""")
                         @render_plotly(width='100%', height='550px')
                         def plot_cr():
                             cr_trans = np.load(f'{data_dir}/exp_cr_trans.npy')
-                            return plot_species_densities(np.arange(0,201), cr_trans.mean(axis=0), 1, title='<b>Average Population Density With Strong Colonisation Resistance Over 100 Runs<b>')
+                            normalise_cr_trans = cr_trans / cr_trans.mean(axis=0).T.max()
+                            return plot_species_densities(np.arange(0,201), normalise_cr_trans.mean(axis=0), 1, title='<b>Average Population Density With Strong Colonisation Resistance Over 100 Runs<b>')
                         ui.markdown("""<br>However, when we take that same community with the strong negative interactions, and then perturb it with an antibiotic (drug strength, $p=0.5$ and susceptibility, $\\epsilon=1$), compared to a resistant donor, recipient and transconjugant ($\\epsilon=0.05$), colonisation resistance is removed. The antibiotic strongly negatively affects the growth of the commensal species, while the donor and recipient strains are able to grow much more effectively and conjugation can occur.<br><br>""")
                         @render_plotly(width='100%', height='550px')
                         def plot_cr_perturb():
                             cr_perturb = np.load(f'{data_dir}/exp_cr_perturb.npy')
-                            return plot_species_densities(np.arange(0,201), cr_perturb.mean(axis=0), 1, title='<b>Average Population Density When Removing CR with Antibiotics Over 100 Runs<b>')
+                            normalise_cr_perturb = cr_perturb / cr_perturb.mean(axis=0).T.max()
+                            return plot_species_densities(np.arange(0,201), normalise_cr_perturb.mean(axis=0), 1, title='<b>Average Population Density When Removing CR with Antibiotics Over 100 Runs<b>')
                         ui.markdown("""<br>You can see the difference between the final donor, recipient, and transconjugant densities under these three conditions. The donor and recipient grow to a much higher density without colonisation resistance than with it, and a higher density of transconjugants forms. However, with  antibiotics that perturb the community, the donor and recipient grow again. Additionally, as the population density of the perturbed commensal species is decreased, meaning there is less spatial inhibition for both growth and conjugation, and more transconjugants can form than in an unperturbed community, even without colonisation resistance.<br><br>""")
                         @render_plotly(width="100%", height='450px')
                         def cr_bar_plots():
                             no_cr_trans = np.load(f'{data_dir}/exp_no_cr_trans.npy')
+                            normalise_no_cr_trans = no_cr_trans / no_cr_trans.mean(axis=0).T.max()
                             cr_trans = np.load(f'{data_dir}/exp_cr_trans.npy')
+                            normalise_cr_trans = cr_trans / cr_trans.mean(axis=0).T.max()
                             cr_perturb = np.load(f'{data_dir}/exp_cr_perturb.npy')
-                            donors = [no_cr_trans[:,0,-1].mean(axis=0), cr_trans[:,0,-1].mean(axis=0), cr_perturb[:,0,-1].mean(axis=0)]
-                            recipients = [no_cr_trans[:,1,-1].mean(axis=0), cr_trans[:,1,-1].mean(axis=0), cr_perturb[:,1,-1].mean(axis=0)]
-                            trans = [no_cr_trans[:,2,-1].mean(axis=0), cr_trans[:,2,-1].mean(axis=0), cr_perturb[:,2,-1].mean(axis=0)]
+                            normalise_cr_perturb = cr_perturb / cr_perturb.mean(axis=0).T.max()
+                            donors = [normalise_no_cr_trans[:,0,-1].mean(axis=0), normalise_cr_trans[:,0,-1].mean(axis=0), normalise_cr_perturb[:,0,-1].mean(axis=0)]
+                            recipients = [normalise_no_cr_trans[:,1,-1].mean(axis=0), normalise_cr_trans[:,1,-1].mean(axis=0), normalise_cr_perturb[:,1,-1].mean(axis=0)]
+                            trans = [normalise_no_cr_trans[:,2,-1].mean(axis=0), normalise_cr_trans[:,2,-1].mean(axis=0), normalise_cr_perturb[:,2,-1].mean(axis=0)]
                             condition=['weak CR', 'strong CR', 'strong CR + antibiotic']
                             fig = go.Figure()
                             fig.update_layout(plot_bgcolor='#eff5fa')
@@ -1976,9 +1983,12 @@ with ui.navset_card_pill(id="main_tabs"):
                         def sus_plot_no_cr():
                             x = np.linspace(0, 1, 21)
                             y = np.linspace(0, 1, 21)
-                            sus_plot_no_cr = np.load(f'{data_dir}/exp_no_cr_sus.npy').mean(axis=2)
-                            sus_plot_cr = np.load(f'{data_dir}/exp_cr_sus.npy').mean(axis=2)
-                            sus_plot_cr_perturb = np.load(f'{data_dir}/exp_cr_perturb_sus.npy').mean(axis=2)
+                            no_cr_trans = np.load(f'{data_dir}/exp_no_cr_trans.npy')
+                            cr_trans = np.load(f'{data_dir}/exp_cr_trans.npy')
+                            cr_perturb = np.load(f'{data_dir}/exp_cr_perturb.npy')
+                            sus_plot_no_cr = np.load(f'{data_dir}/exp_no_cr_sus.npy').mean(axis=2) / no_cr_trans.mean(axis=0).T.max()
+                            sus_plot_cr = np.load(f'{data_dir}/exp_cr_sus.npy').mean(axis=2) / cr_trans.mean(axis=0).T.max()
+                            sus_plot_cr_perturb = np.load(f'{data_dir}/exp_cr_perturb_sus.npy').mean(axis=2) / cr_perturb.mean(axis=0).T.max()
                             # Render figure layouts
                             fig = make_subplots(rows=1, cols=3, subplot_titles=("With Weak Colonisation Resistance (CR)", "With Strong Colonisation Resistance(CR)", "With Strong CR and Antibiotic Perturbation"))
                             fig.add_trace(go.Heatmap(x=x, y=y, z=sus_plot_no_cr,
@@ -2011,9 +2021,13 @@ with ui.navset_card_pill(id="main_tabs"):
                     with ui.nav_panel("A Two Species Community"):
                         ui.markdown("""
                                     ### Scaling Up - A Two Species Community
-                                    Now let's consider a model with 2 commensal species.<br><br>
-                                    Interactions between the commensal species are weak ($\\sigma=0.1$). Species A only interacts very weakly with the pathogens ($\\sigma=0.01$). Species B, however, has very strong interactions with the pathogens ($\\sigma=0.6$), and the pathogens in return have somewhat negative inhibition on Species B in return ($\\sigma=0.2$). Each species has two strains, strain a which is susceptible to antibiotics ($\\epsilon=0.8$) and strain b which is equally as resistant as the donor, recipient and transconjugant strains ($\\epsilon=0.05$). The simulation will be run 100 times to generate different interaction matrices, and determine the overall behaviour of the population with drug perturbation ($p=0.5$) in communities made of different combinations of resistant and susceptible species.
-                                    <br><br>""")
+                                    <br>
+                                    Now let's consider a model with 2 commensal species. These two species can interact with each other weakly, at mid-strength, or strongly. The default case is at mid-strength.<br><br>""")
+                        ui.input_radio_buttons("speciesAB_interactions", "Commensal Species A and Species B have:",
+                                               {'mid_interactions': ui.markdown("""mid-strength interactions ($\\sigma=0.1$)"""),
+                                                'weak_interactions': ui.markdown("""weak interactions ($\\sigma=0.01$)"""),
+                                                'strong_interactions': ui.markdown("""strong interactions ($\\sigma=0.6$)""")}, selected='mid_interactions', inline=True, width='100%')
+                        ui.markdown("""Species A only interacts very weakly with the pathogens ($\\sigma=0.01$). Species B, however, has very strong interactions with the pathogens ($\\sigma=0.6$). Each species has two strains, strain a which is susceptible to antibiotics ($\\epsilon=0.75$) and strain b which is equally as resistant as the donor, recipient and transconjugant strains ($\\epsilon=0.05$). The simulation will be run 100 times to generate different interaction matrices, and determine the overall behaviour of the population with drug perturbation ($p=0.5$) in communities made of different combinations of resistant and susceptible species.<br><br>""")
                         with ui.layout_columns(col_widths=[6, 6]):
                             with ui.card():
                                 with ui.card_header():
@@ -2022,11 +2036,18 @@ with ui.navset_card_pill(id="main_tabs"):
                                         ui.toolbar_input_select(id="view_AaBa", label="View Mode", choices=["Graph", "Explanation"], show_label=True)
                                 @render.text
                                 def text_AaBa():
-                                    if input.view_AaBa()=='Explanation': return "Both Species A and B are susceptible (the community composition is Aa and Ba), and so both are strongly perturbed by the antibiotic, allowing the donor and recipient to grow to saturation and transconjugants to form."
+                                    if input.view_AaBa()=='Explanation':
+                                        if input.speciesAB_interactions()=='mid_interactions': return "Both Species A and B are susceptible (the community composition is Aa and Ba), and so both are strongly perturbed by the antibiotic, allowing the donor and recipient to grow to saturation and transconjugants to form. However, the interactions between species affect the growth rates, so the species remain in the community."
+                                        elif input.speciesAB_interactions()=='weak_interactions': return "Both Species A and B are susceptible (the community composition is Aa and Ba), and so both are strongly perturbed by the antibiotic with no other growth interactions, allowing the donor and recipient to grow to saturation and transconjugants to form."
+                                        elif input.speciesAB_interactions()=='strong_interactions': return "Both Species A and B are susceptible (the community composition is Aa and Ba), and so both are strongly perturbed by the antibiotic, allowing the donor and recipient to grow to saturation and transconjugants to form. However, strong interactions between species affect the growth rates, so the species remain in the community."
                                 @render_plotly(width='100%')
                                 def plot_AaBa():
-                                    species2_model_trans = np.load(f'{data_dir}/exp_2species_model.npy')
-                                    if input.view_AaBa()=='Graph': return plot_species_densities(np.arange(0,201), species2_model_trans[0].mean(axis=0), 2, title='<b><b>', orientation='h')
+                                    if input.speciesAB_interactions()=='mid_interactions': species2_model_trans = np.load(f'{data_dir}/exp_2species_model.npy')
+                                    elif input.speciesAB_interactions()=='weak_interactions': species2_model_trans = np.load(f'{data_dir}/exp_2species_model_weak.npy')
+                                    elif input.speciesAB_interactions()=='strong_interactions': species2_model_trans = np.load(f'{data_dir}/exp_2species_model_strong.npy')
+                                    if input.view_AaBa()=='Graph': 
+                                        species2_model_trans = species2_model_trans[0] / species2_model_trans[0].mean(axis=0).T.max()
+                                        return plot_species_densities(np.arange(0,201), species2_model_trans.mean(axis=0), 2, title='<b><b>', orientation='h')
                             with ui.card():
                                 with ui.card_header():
                                     ui.markdown("""<br><b>Species A Resistant, Species B Susceptible</b>""")
@@ -2034,11 +2055,18 @@ with ui.navset_card_pill(id="main_tabs"):
                                         ui.toolbar_input_select(id="view_AbBa", label="View Mode", choices=["Graph", "Explanation"], show_label=True)
                                 @render.text
                                 def text_AbBa():
-                                    if input.view_AbBa()=='Explanation': return "Species A is resistant (Ab) and Species B is suceptible (Ba). Therefore, only Species Ba is strongly perturbed by the antibiotic. Despite high densities of Species Ab remaining in the population, it has only very weak interactions with the donor and recipient, once again allowing them to grow to saturation and transconjugants to form. However, the spatial inhibition from another species in the population can prevent contact between donors and recipients, so slightly less transconjugants form than when both commensal species are susceptible."
+                                    if input.view_AbBa()=='Explanation':
+                                        if input.speciesAB_interactions()=='mid_interactions': return "Species A is resistant (Ab) and Species B is suceptible (Ba). Therefore, only Species Ba is strongly perturbed by the antibiotic. Despite high densities of Species Ab remaining in the population, it has only very weak interactions with the donor and recipient, once again allowing them to grow to saturation and transconjugants to form. However, the spatial inhibition from another species in the population can prevent contact between donors and recipients, so slightly less transconjugants form than when both commensal species are susceptible."
+                                        elif input.speciesAB_interactions()=='weak_interactions': return "Species A is resistant (Ab) and Species B is suceptible (Ba). Therefore, only Species Ba is strongly perturbed by the antibiotic. Additionally, with only very weak commensal species interactions, Species A is able to grow to saturation and Species B almost completely dies out from the antibiotic. Despite high densities of Species Ab remaining in the population, it has only very weak interactions with the donor and recipient, once again allowing them to grow to saturation and transconjugants to form. However, the spatial inhibition from another species in the population can prevent contact between donors and recipients, so slightly less transconjugants form than when both commensal species are susceptible."
+                                        elif input.speciesAB_interactions()=='strong_interactions': return "Species A is resistant (Ab) and Species B is suceptible (Ba). Therefore, only Species Ba is strongly perturbed by the antibiotic, though the strong interactions between the species means that neither completely dies out. Despite high densities of Species Ab remaining in the population, it has only very weak interactions with the donor and recipient, once again allowing them to grow to saturation and transconjugants to form. However, the spatial inhibition from another species in the population can prevent contact between donors and recipients, so slightly less transconjugants form than when both commensal species are susceptible."
                                 @render_plotly(width='100%')
                                 def plot_AbBa():
-                                    species2_model_trans = np.load(f'{data_dir}/exp_2species_model.npy')
-                                    if input.view_AbBa()=='Graph': return plot_species_densities(np.arange(0,201), species2_model_trans[1].mean(axis=0), 2, title='<b><b>', orientation='h')
+                                    if input.speciesAB_interactions()=='mid_interactions': species2_model_trans = np.load(f'{data_dir}/exp_2species_model.npy')
+                                    elif input.speciesAB_interactions()=='weak_interactions': species2_model_trans = np.load(f'{data_dir}/exp_2species_model_weak.npy')
+                                    elif input.speciesAB_interactions()=='strong_interactions': species2_model_trans = np.load(f'{data_dir}/exp_2species_model_strong.npy')
+                                    if input.view_AbBa()=='Graph': 
+                                        species2_model_trans = species2_model_trans[1] / species2_model_trans[1].mean(axis=0).T.max()
+                                        return plot_species_densities(np.arange(0,201), species2_model_trans.mean(axis=0), 2, title='<b><b>', orientation='h')
                             with ui.card():
                                 with ui.card_header():
                                     ui.markdown("""<br><b>Species A Suscpetible, Species B Resistant</b>""")
@@ -2046,11 +2074,18 @@ with ui.navset_card_pill(id="main_tabs"):
                                         ui.toolbar_input_select(id="view_AaBb", label="View Mode", choices=["Graph", "Explanation"], show_label=True)
                                 @render.text
                                 def text_AaBb():
-                                    if input.view_AaBb()=='Explanation': return "Species A is susceptible (Aa) and Species B is resistant (Bb).Therefore, only Species Aa is strongly perturbed by the antibiotic. This allows Species Bb to remain. As it has strong negative interactions with the donor, recipient and transconjugant, it strongly suppresses their growth (though they have an effect on Species Bb's growth in return), as well as blocking the physical contact necessary for conjugation to occur, and transconjugants are not able to grow as easily."
+                                    if input.view_AaBb()=='Explanation':
+                                        if input.speciesAB_interactions()=='mid_interactions': return "Species A is susceptible (Aa) and Species B is resistant (Bb).Therefore, only Species Aa is strongly perturbed by the antibiotic. This allows Species Bb to remain. As it has strong negative interactions with the donor, recipient and transconjugant, it strongly suppresses their growth (though they have an effect on Species Bb's growth in return), as well as blocking the physical contact necessary for conjugation to occur, and transconjugants are not able to grow as easily."
+                                        elif input.speciesAB_interactions()=='weak_interactions': return "Species A is susceptible (Aa) and Species B is resistant (Bb).Therefore, only Species Aa is strongly perturbed by the antibiotic. Additionally, with only very weak commensal species interactions, Species B is able to grow to saturation and Species A almost completely dies out from the antibiotic. As it has strong negative interactions with the donor, recipient and transconjugant, it strongly suppresses their growth (though they have an effect on Species Bb's growth in return), as well as blocking the physical contact necessary for conjugation to occur, and transconjugants are not able to grow as easily."
+                                        elif input.speciesAB_interactions()=='strong_interactions': return "Species A is susceptible (Aa) and Species B is resistant (Bb).Therefore, only Species Aa is strongly perturbed by the antibiotic. This allows Species Bb to remain, although the strong interactions between the commensal species means they still impact each other's growth. As Species B has strong negative interactions with the donor, recipient and transconjugant, it strongly suppresses their growth (though they have an effect, as well as Species A on Species Bb's growth in return), as well as blocking the physical contact necessary for conjugation to occur, and transconjugants are not able to grow as easily."
                                 @render_plotly(width='100%')
                                 def plot_AaBb():
-                                    species2_model_trans = np.load(f'{data_dir}/exp_2species_model.npy')
-                                    if input.view_AaBb()=='Graph': return plot_species_densities(np.arange(0,201), species2_model_trans[2].mean(axis=0), 2, title='<b><b>', orientation='h')
+                                    if input.speciesAB_interactions()=='mid_interactions': species2_model_trans = np.load(f'{data_dir}/exp_2species_model.npy')
+                                    elif input.speciesAB_interactions()=='weak_interactions': species2_model_trans = np.load(f'{data_dir}/exp_2species_model_weak.npy')
+                                    elif input.speciesAB_interactions()=='strong_interactions': species2_model_trans = np.load(f'{data_dir}/exp_2species_model_strong.npy')
+                                    if input.view_AaBb()=='Graph': 
+                                        species2_model_trans = species2_model_trans[2] / species2_model_trans[2].mean(axis=0).T.max()
+                                        return plot_species_densities(np.arange(0,201), species2_model_trans.mean(axis=0), 2, title='<b><b>', orientation='h')
                             with ui.card():
                                 with ui.card_header():
                                     ui.markdown("""<br><b>Species A Resistant, Species B Resistant</b>""")
@@ -2058,15 +2093,42 @@ with ui.navset_card_pill(id="main_tabs"):
                                         ui.toolbar_input_select(id="view_AbBb", label="View Mode", choices=["Graph", "Explanation"], show_label=True)
                                 @render.text
                                 def text_AbBb():
-                                    if input.view_AbBb()=='Explanation': return "Both species A and B are resistant (the community composition is Ab and Bb), and so neither are perturbed by the antibiotic. This prevents the donor and recipient from growing to saturation and transconjugants from forming. However, with both Species Ab and Species Bb growing together, they have an impact on each other. As Species Bb is influenced by negative interactions from Species Aa as well as the donor, recipient and transconjugant, it's growth is more suppressed compared to when it grows without Species A, allowing the donor and recipient to grow a bit better. However, the overall increased population density competing for space and inhibiting contact between donors and recipients means less transconjugants form than in the community with Species Aa and Species Bb."
+                                    if input.view_AbBb()=='Explanation':
+                                        if input.speciesAB_interactions()=='mid_interactions': return "Both species A and B are resistant (the community composition is Ab and Bb), and so neither are perturbed by the antibiotic. This prevents the donor and recipient from growing to saturation and transconjugants from forming. However, with both Species Ab and Species Bb growing together, they have an impact on each other. As Species Bb is influenced by negative interactions from Species Aa as well as the donor, recipient and transconjugant, it's growth is more suppressed compared to when it grows without Species A, allowing the donor and recipient to grow a bit better. However, the overall increased population density competing for space and inhibiting contact between donors and recipients means less transconjugants form than in the community with Species Aa and Species Bb."
+                                        elif input.speciesAB_interactions()=='weak_interactions': return "Both species A and B are resistant (the community composition is Ab and Bb), and so neither are perturbed by the antibiotic. This prevents the donor and recipient from growing to saturation and transconjugants from forming. Additionally, Species A and B have little interaction with each other, allowing Species Bb to grow to saturation. The overall increased population density (with Species Ab and Bb at saturation) competing for space and inhibiting contact between donors and recipients means less transconjugants form than in the community with Species Aa and Species Bb."
+                                        elif input.speciesAB_interactions()=='strong_interactions': return "Both species A and B are resistant (the community composition is Ab and Bb), and so neither are perturbed by the antibiotic. This prevents the donor and recipient from growing to saturation and transconjugants from forming. However, with both Species Ab and Species Bb growing together, they have a very strong impact on each other. As Species Bb is influenced by negative interactions from Species Aa as well as the donor, recipient and transconjugant, it's growth is much more suppressed compared to when it grows without Species A, allowing the donor and recipient to grow. However, the overall increased population density competing for space and inhibiting contact between donors and recipients means less transconjugants form than in the community with Species Aa and Species Bb."
                                 @render_plotly(width='100%')
                                 def plot_AbBb():
-                                    species2_model_trans = np.load(f'{data_dir}/exp_2species_model.npy')
-                                    if input.view_AbBb()=='Graph': return plot_species_densities(np.arange(0,201), species2_model_trans[3].mean(axis=0), 2, title='<b><b>', orientation='h')
-                        ui.markdown("""<br>Each plot above is explained on the explanation tab. A summary of these results can be seen in the bar chart below. The donors and recipients grow best without any competition from Species A or B, when both are susceptible to antibiotics and are killed. Even when Species A is resistant, as it has weak interactions with the donor and recipient, it has little to no effect on the growth of the donors and recipients, though it can physically block the contact necessary for transconjugants to form. Conversley, with a resistant Species B, it has very strong interactions with the donor and recipient, as well as blocking contact between them, supressing the growth of transconjugants. Finally, with a resistant Species A and Species B, the strong negative interactions from Species B, as well as the physical competition from both commensal species blocking physical contact strongly supresses transconjugant growth.<br>""")
+                                    if input.speciesAB_interactions()=='mid_interactions': species2_model_trans = np.load(f'{data_dir}/exp_2species_model.npy')
+                                    elif input.speciesAB_interactions()=='weak_interactions': species2_model_trans = np.load(f'{data_dir}/exp_2species_model_weak.npy')
+                                    elif input.speciesAB_interactions()=='strong_interactions': species2_model_trans = np.load(f'{data_dir}/exp_2species_model_strong.npy')
+                                    if input.view_AbBb()=='Graph': 
+                                        species2_model_trans = species2_model_trans[3] / species2_model_trans[3].mean(axis=0).T.max()
+                                        return plot_species_densities(np.arange(0,201), species2_model_trans.mean(axis=0), 2, title='<b><b>', orientation='h')
+                        @render.text
+                        def text_AB_summary():
+                            if input.speciesAB_interactions()=='mid_interactions': 
+                                return "Each plot above is explained on the explanation tab. A summary of these results can be seen in the bar chart below. The donors and recipients grow best without any competition from Species A or B, when both are susceptible to antibiotics and are killed. Even when Species A is resistant, as it has weak interactions with the donor and recipient, it has little to no effect on the growth of the donors and recipients, though it can physically block the contact necessary for transconjugants to form. Conversley, with a resistant Species B, it has very strong interactions with the donor and recipient, as well as blocking contact between them, supressing the growth of transconjugants. Finally, with a resistant Species A and Species B, the strong negative interactions from Species B, as well as the physical competition from both commensal species blocking physical contact strongly supresses transconjugant growth. However, the interactions between Species A and Species B prevent Species B from growing to saturation, therefore the donor and recipient are somewhat able to grow."
+                            elif input.speciesAB_interactions()=='weak_interactions': 
+                                return "Each plot above is explained on the explanation tab. A summary of these results can be seen in the bar chart below. The donors and recipients grow best without any competition from Species A or B, when both are susceptible to antibiotics and are killed. Even when Species A is resistant, as it has weak interactions with the donor and recipient, it has little to no effect on the growth of the donors and recipients, though it can physically block the contact necessary for transconjugants to form. Conversley, with a resistant Species B, it has very strong interactions with the donor and recipient, as well as blocking contact between them, supressing the growth of transconjugants. Finally, with a resistant Species A and Species B, the strong negative interactions from Species B, as well as the physical competition from both commensal species blocking physical contact strongly supresses transconjugant growth. This effect is very strong as there are only very weak interactions between Species A and Species B, so Species B can grow to saturation, strongly suppressing the growth of the donor and recipient, especially when compared to when there are stronger intearctions between the commensal species."
+                            elif input.speciesAB_interactions()=='strong_interactions': 
+                                return "Each plot above is explained on the explanation tab. A summary of these results can be seen in the bar chart below. The donors and recipients grow best without any competition from Species A or B, when both are susceptible to antibiotics and are killed. Even when Species A is resistant, as it has weak interactions with the donor and recipient, it has little to no effect on the growth of the donors and recipients, though it can physically block the contact necessary for transconjugants to form. Conversley, with a resistant Species B, it has very strong interactions with the donor and recipient, as well as blocking contact between them, supressing the growth of transconjugants. Finally, with a resistant Species A and Species B, the strong negative interactions from Species B, as well as the physical competition from both commensal species blocking physical contact strongly supresses transconjugant growth. However, this effect is not very prominent due to the strong interactions between Species A and Species B, so Species B. Therefore, the growth of Species B is suppressed by not only the donor, recipient and transconjugant species, but the other commensal species, limiting its growth. The donor and recipient are therfore able to grow much more readily, even when there is a resistant Species B impacting it's growth."
+                        ui.markdown("""<br>""")
                         @render_plotly(width="100%", height='450px')
                         def species2_bar_plots():
-                            species2_model_trans = np.load(f'{data_dir}/exp_2species_model.npy')
+                            if input.speciesAB_interactions()=='mid_interactions': 
+                                species2_model_trans = np.load(f'{data_dir}/exp_2species_model.npy')
+                                species_AB_interactions = 'Commensal Species A and B Have Mid-Strength Interactions'
+                            elif input.speciesAB_interactions()=='weak_interactions': 
+                                species2_model_trans = np.load(f'{data_dir}/exp_2species_model_weak.npy')
+                                species_AB_interactions = 'Commensal Species A and B Have Weak Interactions'
+                            elif input.speciesAB_interactions()=='strong_interactions': 
+                                species2_model_trans = np.load(f'{data_dir}/exp_2species_model_strong.npy')
+                                species_AB_interactions = 'Commensal Species A and B Have Strong Interactions'
+                            species2_model_trans[0] = species2_model_trans[0] / species2_model_trans[0].mean(axis=0).T.max()
+                            species2_model_trans[1] = species2_model_trans[1] / species2_model_trans[1].mean(axis=0).T.max()
+                            species2_model_trans[2] = species2_model_trans[2] / species2_model_trans[2].mean(axis=0).T.max()
+                            species2_model_trans[3] = species2_model_trans[3] / species2_model_trans[3].mean(axis=0).T.max()
                             donors = species2_model_trans[:,:,0,-1].mean(axis=1)
                             recipients = species2_model_trans[:,:,1,-1].mean(axis=1)
                             trans = species2_model_trans[:,:,2,-1].mean(axis=1)
@@ -2080,7 +2142,7 @@ with ui.navset_card_pill(id="main_tabs"):
                             fig.update_layout(barmode='group',
                                               height=450,
                                               font={'size': 14},
-                                              title='<b>Population Density in a Community with Species A (weak interaction) and Species B (strong interaction)<b>',
+                                              title=f'<b>{species_AB_interactions}<br>Population Density in a Community with Species A (weak interaction) and Species B (strong interaction)<b>',
                                               title_font={'size': 20},
                                               xaxis_title='Condition',
                                               xaxis={'tickfont': {'size': 18}},
